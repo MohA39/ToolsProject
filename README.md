@@ -1,0 +1,150 @@
+# Courier logistics backend
+
+Go and MySQL implementation of Phase 1 features 7–10. Uses `net/http`, `database/sql`, the MySQL driver and `golang-jwt`. Registration, login, merchant order creation and the frontend belong to the other project parts.
+
+## Run with Docker
+
+Requires Docker Desktop with its engine running. From this folder in PowerShell:
+
+```powershell
+$env:JWT_SECRET = 'local-demo-secret-change-before-deployment-123'
+docker compose up --build -d
+docker compose logs api
+```
+
+The API runs at `http://localhost:8080`. MySQL runs on `localhost:3306`. Database credentials in Compose are for local development. Schema and sample data are loaded **only when the MySQL volume is first created**. `docker compose down` stops the services and keeps the data.
+
+If a local MySQL server already uses port 3306, set `MYSQL_PORT=3307` in a `.env` file before starting Compose. The container database will then be reachable at `localhost:3307`; the API still uses `db:3306` internally. Use the chosen host port in any local MySQL connection or `MYSQL_TEST_DSN`.
+
+You can also store `JWT_SECRET` in `.env` so it persists across PowerShell sessions. This file is ignored by Git. If `docker compose exec api ...` reports that the service is not running, run `docker compose up -d` and check its output, then `docker compose ps -a`. Empty API logs can mean startup failed before the API container ran.
+
+Generate tokens for the seeded admin and courier:
+
+```powershell
+docker compose exec api devtoken -user 1
+docker compose exec api devtoken -user 2
+```
+
+Tokens expire after one hour. Send them as `Authorization: Bearer <token>`.
+
+## Run without Docker
+
+Requires Go 1.23 or later and MySQL 8.0.16 or later (MySQL 8.4 recommended). Create a database and a local application account in MySQL:
+
+```sql
+CREATE DATABASE package_tracker CHARACTER SET utf8mb4;
+CREATE USER 'tracker'@'localhost' IDENTIFIED BY 'tracker_dev';
+GRANT SELECT, INSERT, UPDATE, DELETE ON package_tracker.* TO 'tracker'@'localhost';
+```
+
+Start the MySQL CLI from this project folder using an account that can create tables, then load the schema and optional demo data:
+
+```sql
+USE package_tracker;
+SOURCE database/schema.sql;
+SOURCE database/seed.sql;
+```
+
+Set environment variables in PowerShell:
+
+```powershell
+$env:MYSQL_DSN = 'tracker:tracker_dev@tcp(127.0.0.1:3306)/package_tracker?parseTime=true&loc=UTC'
+$env:JWT_SECRET = 'local-demo-secret-change-before-deployment-123'
+$env:JWT_ISSUER = 'package-tracker'
+go mod download
+go run ./cmd/server
+```
+
+In another terminal with the same JWT environment variables:
+
+```powershell
+go run ./cmd/devtoken -user 1
+go run ./cmd/devtoken -user 2
+```
+
+`.env.example` lists configuration values. The Go executable reads shell environment variables; Docker Compose also supports a `.env` file. `HTTP_ADDR` defaults to `:8080`.
+
+## Endpoints
+
+All endpoints require authentication and the role shown. Send request bodies as JSON.
+
+| Method | Path | Role | Body / query |
+| --- | --- | --- | --- |
+| GET | `/api/courier/orders` | courier | `page`, `limit`, `status` |
+| PATCH | `/api/courier/orders/{id}/response` | courier | `{"response":"accept"}` or `{"response":"decline"}` |
+| PATCH | `/api/courier/orders/{id}/status` | courier | `{"status":"PICKED_UP","note":"Collected package"}` |
+| GET | `/api/admin/orders` | admin | `page`, `limit`, `status`, `courier_id`, `user_id` |
+| PATCH | `/api/admin/orders/{id}/status` | admin | `{"status":"CANCELLED","note":"Customer requested cancellation"}` |
+| DELETE | `/api/admin/orders/{id}` | admin | No body |
+| GET | `/api/admin/couriers` | admin | No query needed |
+| POST | `/api/admin/orders/{id}/assign` | admin | `{"courier_id":2}` |
+
+Lists default to page 1 and 20 results, with at most 100 results per page. Pages are limited to 1,000,000. Orders sort by ID descending. Filters match exact values. Courier order queries always restrict results to the authenticated courier, regardless of query parameters. Courier IDs and roles come from authentication, never from a request body.
+
+Order lists return `{"orders":[...],"page":1,"limit":20,"total":3}`. Mutations except deletion return `{"order":{...}}`. The courier list returns `{"couriers":[...]}`, with contact details and `active_orders` for dispatch decisions. Empty lists are `[]`. Timestamps use UTC.
+
+Successful reads and updates return **200**. Deletion returns **204** with no body. Errors use `{"error":"message"}`:
+
+- **400**: malformed JSON, unknown body fields, invalid IDs, filters or status values; invalid/inactive target courier.
+- **401**: missing, invalid or expired token, nonexistent user or disabled account.
+- **403**: wrong role or an order assigned to someone else.
+- **404**: order does not exist.
+- **409**: invalid transition, assignment not yet accepted, duplicate response or conflicting assignment.
+- **500**: unexpected database/server failure; details are logged on the server.
+
+## Order rules
+
+The delivery status and assignment status are separate fields.
+
+```text
+Delivery:    PENDING -> PICKED_UP -> IN_TRANSIT -> DELIVERED
+Assignment:  UNASSIGNED -> PENDING -> ACCEPTED
+                            |
+                          decline -> UNASSIGNED
+```
+
+- Couriers must accept an assignment before updating delivery status. Only the next delivery status is allowed; skipping, reversing, repeating and courier cancellation return 409.
+- A decline clears `courier_id`. Only an unanswered assignment can be declined. The order keeps its delivery status and becomes available for admin assignment again.
+- Admins can assign any active courier, including one with existing work. Assignment and reassignment set `assignment_status` to `PENDING`; the new courier must accept. Reassignment keeps delivery progress. The previous courier immediately loses access.
+- Assigning the same courier again returns 409. Delivered and cancelled orders cannot be assigned or answered.
+- Admins can override to any of `PENDING`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`, including reopening a terminal order. Repeating the current status returns 409. Overrides keep the current assignment and its acceptance state.
+- Every actual status change records the old/new status, actor, timestamp and optional note (maximum 500 characters) in `order_status_history`. The update and history insert commit together. Row locks serialize changes to the same order.
+- Admin deletion permanently removes the order and its status history through `ON DELETE CASCADE`.
+
+The order count and page are separate read queries, so totals can change during concurrent activity. There is no courier capacity limit, notification service, assignment history or history-reading endpoint in this part.
+
+## Connect to the team's login and schema
+
+Login should issue **HS256** JWTs with a numeric user ID encoded as a string in `sub`, the configured `iss`, and a future `exp`. `internal/auth.NewToken` can issue this format. The JWT secret must have at least 32 characters and must match across the team's services. Tokens with a different signing algorithm are rejected. Extra claims such as `role` are ignored: every request reads the current role and active flag from MySQL.
+
+`RequireRole("courier")` and `RequireRole("admin")` run after authentication. Admins use their own endpoints; they do not impersonate couriers.
+
+The schema is a starting point for an empty database. Merge these fields/tables into the team's schema before using it with an existing backend. User IDs reference `users.id`; courier accounts have `role='courier'` and `is_active=TRUE`. New orders default to `PENDING` / `UNASSIGNED`. Seeded accounts have a NULL password hash and are usable only with the local token helper until proper account registration is connected. Do not treat a NULL password hash as a valid login.
+
+`cmd/devtoken` is a developer CLI with access to the shared secret, not a public login API. Keep the secret out of Git.
+
+## Postman smoke test
+
+Import `postman/Student2.postman_collection.json`. Set `admin_token` from user 1 and `courier_token` from user 2. With fresh seed data, run the collection in order. It covers dispatch, reassignment, decline, acceptance, all three courier transitions, admin override and deletion. Each request checks its expected status.
+
+The collection changes sample orders and deletes order 1. Use a fresh development database for another full run, or adjust the collection IDs to new orders.
+
+## Tests
+
+```powershell
+go test ./...
+go vet ./...
+```
+
+MySQL integration tests create a uniquely named test database, load the schema/seed, and drop that database on completion. Use a test server account with CREATE/DROP DATABASE privileges. They do not reset the database named in the DSN.
+
+For the local Compose MySQL instance:
+
+```powershell
+$env:MYSQL_TEST_DSN = 'root:root_dev@tcp(127.0.0.1:3306)/?parseTime=true'
+go test -tags=integration ./... -count=1 -v
+```
+
+These tests exercise every route's role guard, ownership, active accounts, filtering, pagination, responses, reassignment, the full delivery flow, admin overrides, deletion, validation, audit rollback and concurrent duplicate updates.
+
+Library references: [Go HTTP routing](https://pkg.go.dev/net/http), [MySQL driver](https://github.com/go-sql-driver/mysql), [JWT parsing](https://pkg.go.dev/github.com/golang-jwt/jwt/v5).

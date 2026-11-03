@@ -1,0 +1,118 @@
+Project Overview
+We aim to build a package tracking system similar to Armex or Bosta. This system would
+facilitate business owners who sell products through platforms like Facebook or Instagram. After
+receiving an order, the business owner can hand over the package to a delivery courier along
+with the delivery fee and the customer’s address. The courier then communicates with the
+customer to arrange the delivery of the package.
+Ground Rules:
+? Maximum 4 students per team
+? Each team will be assigned a different technology stack. you can find your assigned
+technology stack here:
+https://docs.google.com/spreadsheets/d/1660KlWdPbVGmwa-WiI_58ZHKprGkjvB85Y
+RPFL5lFZM/edit?usp=sharing
+? Technology Stack Violation: A penalty of 50% of the total points will be imposed for
+any violations.
+? Projects must be submitted via Google Classroom.
+? Deadline: Saturday, November 7th at 11:59 PM
+? Late Submissions: penalty of 30% of the total points.
+? Cheating Policy: A penalty of -2 marks will be applied to the phase grade for any
+cheating incidents.
+Submission Requirements:
+1. TA name, Group and IDs: {TA_Name}_{Group}_ID1_ID2_ID3_ID4
+2. A text file containing:
+? The GitHub repositories for both the backend and frontend. Please ensure to add your TA as a
+collaborator to allow project download.
+? Any commits made after the project deadline will be treated as late submissions and will incur
+deductions.
+? A short video demonstrating the application and conducting smoke testing for the features is
+required. You can upload the video to YouTube or Google Drive and provide a public link.
+? A Postman JSON file containing a collection for all backend APIs.
+
+Additional and Suggested Resources to help you get started:
+? Go lang : https://medium.com/@rasoky.maulana/create-a-crud-rest-api-using-mysql-golang-part-2-5af4942abdd2
+? Python: https://techarise.com/restful-api-in-python-mysql/
+? NodeJs: https://www.bezkoder.com/node-js-rest-api-express-mysql/
+? React: https://www.bezkoder.com/react-crud-web-api/
+? Angular https://www.bezkoder.com/angular-16-crud-example/
+? Ruby on Rails: https://www.youtube.com/watch?app=desktop&v=oyjzi837wME&ab_channel=zayne
+Project Features and Phase 1
+Feature # Feature Role Frontend Requirements Backend Requirements
+• Registration endpoint
+• Form to enter Name, Email,
+#1 User Registration Page User • Validate user data
+Phone, and Password
+• Create new user account
+• Form to enter Email and • Login endpoint
+#2 User Login Page User
+Password • Authenticate user
+• Enter Pickup location
+• Enter Drop-off location
+#3 Create Order Page User —
+• Enter Package details
+• Select delivery time
+• Receive order data
+#4 Create Order API User — • Validate order data
+• Store order in database
+• Fetch orders for logged-in
+• Display all user orders
+#5 My Orders Page User user
+• Display order status
+• Return order details
+• Display Pickup location
+• Display Drop-off location
+• Retrieve details for a specific
+#6 Order Details Page User • Display Package details
+order
+• Display Courier information
+• Cancel pending order
+• Display assigned orders
+• Fetch orders assigned to a
+#7 Assigned Orders Page Courier • Accept or decline orders
+specific courier by ID
+• Display order status
+• Update status to:
+• Handle status updates
+– Picked Up
+#8 Update Order Status Courier • Record status changes in
+– In Transit
+database
+– Delivered
+• Display all orders in a table • Retrieve all orders
+#9 Manage Orders Page Admin • Update order status • Allow admin to update/delete
+• Delete orders orders
+
+Feature #  Feature  Role  Frontend Requirements  Backend Requirements
+• Fetch/manage courier
+Assigned Orders to  • Display courier assignments
+| #10  | Admin  |     |     | assignments  |
+| ---- | ------ | --- | --- | ------------ |
+Courier  • Reassign orders
+• Support order reassignment
+
+    Grading Criteria
+
+| Requirement #   |     | Not        | Backend or   | Both Backend  |
+| --------------- | --- | ---------- | ------------ | ------------- |
+|                 |     | working/No | frontend     | and frontend  |
+working
+|     |     | t             | are          |                  |
+| --- | --- | ------------- | ------------ | ---------------- |
+|     |     | implemente    | working [5   | perfectly with   |
+|     |     | d/ crash [0   | points ]     | proper           |
+exception
+point]
+handling [10
+points]
+| Feature #1   |     |     |     |     |
+| ------------ | --- | --- | --- | --- |
+| Feature #2   |     |     |     |     |
+Feature #3
+| Feature #4   |     |     |     |     |
+| ------------ | --- | --- | --- | --- |
+| Feature #5   |     |     |     |     |
+| Feature #6   |     |     |     |     |
+Feature #7
+Feature #8
+Feature #9
+| Feature #10  |     |     |     |     |
+| ------------ | --- | --- | --- | --- |

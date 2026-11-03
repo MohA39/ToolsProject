@@ -1,0 +1,32 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: package_tracker
+      MYSQL_USER: tracker
+      MYSQL_PASSWORD: tracker_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1 FROM orders LIMIT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build: .
+    environment:
+      MYSQL_DSN: tracker:tracker_dev@tcp(db:3306)/package_tracker?parseTime=true&loc=UTC
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or .env (at least 32 characters)}
+      JWT_ISSUER: package-tracker
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  mysql_data:
