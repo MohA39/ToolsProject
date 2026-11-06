@@ -1,4 +1,4 @@
-// Package handler implements the HTTP endpoints of the Auth & Customer service.
+// the http endpoints
 package handler
 
 import (
@@ -14,13 +14,13 @@ import (
 	"package-tracker/auth-customer-service/internal/store"
 )
 
-// PasswordHasher hashes and verifies passwords (bcrypt in production).
+// bcrypt in the real app
 type PasswordHasher interface {
 	Hash(password string) (string, error)
 	Compare(hash, password string) bool
 }
 
-// TokenIssuer creates signed access tokens (JWT in production).
+// JWT in the real app
 type TokenIssuer interface {
 	Issue(userID int64, role string) (token string, expiresAt time.Time, err error)
 }
@@ -33,11 +33,10 @@ type Handler struct {
 	log    *slog.Logger
 	now    func() time.Time
 
-	// dummyHash is compared against when a login uses an unknown email, so a
-	// wrong email and a wrong password take about the same time.
+	// used when the email doesn't exist so the response takes the same time
 	dummyHash string
 
-	// Ping checks database connectivity for /health. Optional.
+	// used by /health
 	Ping func(ctx context.Context) error
 }
 
@@ -59,7 +58,6 @@ func New(users store.UserStore, orders store.OrderStore, hasher PasswordHasher,
 	}, nil
 }
 
-// caller returns the identity set by the Authenticate middleware.
 func (h *Handler) caller(r *http.Request) (identity.Identity, error) {
 	id, ok := identity.FromContext(r.Context())
 	if !ok {
@@ -68,7 +66,7 @@ func (h *Handler) caller(r *http.Request) (identity.Identity, error) {
 	return id, nil
 }
 
-// Health reports whether the service and its database are reachable.
+// checks the service and database are up
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) error {
 	if h.Ping != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)

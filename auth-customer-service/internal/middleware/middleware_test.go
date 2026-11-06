@@ -83,7 +83,7 @@ func TestRequireRole(t *testing.T) {
 	if rec := do(h, ""); rec.Code != 401 {
 		t.Errorf("no token: %d, want 401 (auth runs before the role check)", rec.Code)
 	}
-	// RequireRole without Authenticate in front must fail closed.
+	// no Authenticate before it, so it must reject
 	if rec := do(RequireRole("user")(http.HandlerFunc(ok)), ""); rec.Code != 401 {
 		t.Errorf("missing identity: %d, want 401", rec.Code)
 	}

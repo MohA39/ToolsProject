@@ -19,8 +19,7 @@ func NewOrderStore(db *sql.DB, timeout time.Duration) *OrderStore {
 	return &OrderStore{db: db, timeout: timeout}
 }
 
-// Create inserts a new PENDING order. History rows are written only when the
-// status changes (the team's order_status_history.previous_status is NOT NULL).
+// saves a new PENDING order (history is only written when the status changes)
 func (s *OrderStore) Create(ctx context.Context, o *model.Order) error {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
@@ -81,7 +80,7 @@ func (s *OrderStore) GetByID(ctx context.Context, id int64) (*model.Order, error
 	return o, nil
 }
 
-// CancelPending moves PENDING -> CANCELLED and logs it, atomically.
+// PENDING -> CANCELLED and saves it in the history
 func (s *OrderStore) CancelPending(ctx context.Context, orderID, userID int64) error {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
@@ -113,7 +112,7 @@ func (s *OrderStore) CancelPending(ctx context.Context, orderID, userID int64) e
 	return translate(tx.Commit())
 }
 
-// scanner is satisfied by both *sql.Row and *sql.Rows.
+// works for both sql.Row and sql.Rows
 type scanner interface {
 	Scan(dest ...any) error
 }

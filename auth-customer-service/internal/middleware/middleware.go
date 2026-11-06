@@ -1,5 +1,4 @@
-// Package middleware has the cross-cutting HTTP pieces: authentication, role
-// checks, CORS, panic recovery and request logging.
+// auth, roles, cors, panic recovery and request logging
 package middleware
 
 import (
@@ -14,10 +13,9 @@ import (
 	"package-tracker/auth-customer-service/internal/identity"
 )
 
-// Middleware wraps a handler.
 type Middleware func(http.Handler) http.Handler
 
-// Chain applies mws so that the first one listed is the outermost.
+// the first one in the list runs first
 func Chain(h http.Handler, mws ...Middleware) http.Handler {
 	for i := len(mws) - 1; i >= 0; i-- {
 		h = mws[i](h)
@@ -25,13 +23,11 @@ func Chain(h http.Handler, mws ...Middleware) http.Handler {
 	return h
 }
 
-// TokenParser verifies a bearer token and returns who it belongs to.
 type TokenParser interface {
 	Parse(token string) (identity.Identity, error)
 }
 
-// Authenticate requires "Authorization: Bearer <jwt>" and stores the caller's
-// identity in the request context.
+// needs "Authorization: Bearer <token>" and saves the user in the context
 func Authenticate(parser TokenParser) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +56,7 @@ func unauthorized(w http.ResponseWriter, code, message string) {
 	httpx.Fail(w, http.StatusUnauthorized, code, message, nil)
 }
 
-// RequireRole allows the request through only when the authenticated caller has
-// one of the given roles. It must run after Authenticate.
+// only lets the listed roles through (runs after Authenticate)
 func RequireRole(roles ...string) Middleware {
 	allowed := make(map[string]struct{}, len(roles))
 	for _, r := range roles {
@@ -84,7 +79,7 @@ func RequireRole(roles ...string) Middleware {
 	}
 }
 
-// CORS lets the Angular frontend (a different origin) call this API.
+// lets the Angular app call the api
 func CORS(allowedOrigins []string) Middleware {
 	allowed := make(map[string]struct{}, len(allowedOrigins))
 	for _, o := range allowedOrigins {
@@ -103,7 +98,7 @@ func CORS(allowedOrigins []string) Middleware {
 					w.Header().Set("Access-Control-Max-Age", "600")
 				}
 			}
-			// Answer preflight requests here; they carry no token.
+			// preflight requests have no token
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -113,7 +108,7 @@ func CORS(allowedOrigins []string) Middleware {
 	}
 }
 
-// Recover turns a panic in any handler into a clean 500 instead of a dropped connection.
+// returns a 500 instead of crashing if a handler panics
 func Recover(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +136,7 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// RequestLog logs one line per request: method, path, status and duration.
+// logs method, path, status and time
 func RequestLog(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

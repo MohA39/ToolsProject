@@ -1,4 +1,4 @@
-// Package config reads settings from environment variables (and an optional .env file).
+// reads the settings from env variables / .env
 package config
 
 import (
@@ -22,24 +22,23 @@ type Config struct {
 	DBTimeout  time.Duration // per-query timeout
 
 	JWTSecret string
-	JWTIssuer string // "iss" claim; must be the same in every service
+	JWTIssuer string // same in both services
 	JWTTTL    time.Duration
 
 	CORSOrigins []string
 
-	// Optional: create this admin account on startup if it does not exist.
+	// optional admin account
 	AdminName     string
 	AdminEmail    string
 	AdminPhone    string
 	AdminPassword string
 }
 
-// The courier/admin service refuses secrets shorter than this, so we do too.
+// the other service needs 32 too
 const minJWTSecretLen = 32
 
 var dbNameRe = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 
-// Load builds a Config from the environment and validates it.
 func Load() (Config, error) {
 	c := Config{
 		Port:          env("PORT", "8081"),
@@ -78,8 +77,7 @@ func Load() (Config, error) {
 	return c, nil
 }
 
-// LoadDotEnv sets environment variables from a KEY=VALUE file. Variables that
-// are already set in the environment win. A missing file is not an error.
+// reads KEY=VALUE lines from the .env file (real env variables win)
 func LoadDotEnv(path string) {
 	f, err := os.Open(path)
 	if err != nil {

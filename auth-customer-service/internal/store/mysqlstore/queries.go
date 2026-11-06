@@ -1,6 +1,6 @@
 package mysqlstore
 
-// Every query uses ? placeholders, so user input is never concatenated into SQL.
+// all queries use ? so user input is never put into the sql text
 
 const qInsertUser = `INSERT INTO users (name, email, phone, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)`
 
@@ -14,5 +14,5 @@ const qOrdersByUser = `SELECT o.id, o.user_id, o.courier_id, c.name, c.phone, o.
 
 const qOrderByID = `SELECT o.id, o.user_id, o.courier_id, c.name, c.phone, o.pickup_location, o.dropoff_location, o.package_details, o.delivery_time, o.status, o.created_at, o.updated_at FROM orders o LEFT JOIN users c ON c.id = o.courier_id WHERE o.id = ?`
 
-// The status check lives inside the UPDATE so cancelling is atomic.
+// the status check is inside the UPDATE so cancel can't race
 const qCancelPending = `UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = ?`

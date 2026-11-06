@@ -1,4 +1,4 @@
-// Package model holds the data types shared by the store and the handlers.
+// data types
 package model
 
 import "time"
@@ -23,12 +23,12 @@ type User struct {
 	Email        string    `json:"email"`
 	Phone        string    `json:"phone"`
 	Role         string    `json:"role"`
-	PasswordHash string    `json:"-"` // never leaves the server; empty for accounts without a password
-	Disabled     bool      `json:"-"` // users.is_active = FALSE: the account may not log in
+	PasswordHash string    `json:"-"` // never sent to the client
+	Disabled     bool      `json:"-"` // is_active = false
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-// CourierInfo is the part of a courier's profile shown on an order.
+// courier details shown on an order
 type CourierInfo struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// testSecret has 32+ characters, the minimum the team's services accept.
+// 32+ chars like the other service needs
 const testSecret = "a-secret-that-is-long-enough-for-the-team"
 
 func TestLoadDefaultsAndValidation(t *testing.T) {

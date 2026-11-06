@@ -1,5 +1,4 @@
-// Package auth contains the two third-party-backed pieces of authentication:
-// JWT signing/verification and bcrypt password hashing.
+// JWT tokens and password hashing
 package auth
 
 import (
@@ -12,13 +11,8 @@ import (
 	"package-tracker/auth-customer-service/internal/identity"
 )
 
-// claims is the token payload. It follows the team contract (see README):
-//
-//	sub  the user ID as a string (standard JWT claim)
-//	iss  the issuer name, the same value in every service (JWT_ISSUER)
-//	exp  expiry
-//	role user | courier | admin (extra claim; the courier/admin service ignores
-//	     it and reads the current role from MySQL instead)
+// token contents: sub = user id, iss = issuer, exp = expiry, role = user/courier/admin
+// (the other service only needs sub, iss and exp)
 type claims struct {
 	Role string `json:"role"`
 	jwt.RegisteredClaims
@@ -34,7 +28,7 @@ func NewTokenManager(secret, issuer string, ttl time.Duration) *TokenManager {
 	return &TokenManager{secret: []byte(secret), issuer: issuer, ttl: ttl}
 }
 
-// Issue signs a new HS256 token for the user.
+// makes a new token
 func (m *TokenManager) Issue(userID int64, role string) (string, time.Time, error) {
 	now := time.Now().UTC()
 	expiresAt := now.Add(m.ttl)
@@ -54,12 +48,12 @@ func (m *TokenManager) Issue(userID int64, role string) (string, time.Time, erro
 	return signed, expiresAt, nil
 }
 
-// Parse verifies the signature, the algorithm, the issuer and the expiry of a token.
+// checks the token and returns who it belongs to
 func (m *TokenManager) Parse(tokenString string) (identity.Identity, error) {
 	c := &claims{}
 	token, err := jwt.ParseWithClaims(tokenString, c,
 		func(*jwt.Token) (any, error) { return m.secret, nil },
-		// Only accept HS256: this blocks "alg: none" and algorithm-swap attacks.
+		// only allow HS256
 		jwt.WithValidMethods([]string{"HS256"}),
 		jwt.WithIssuer(m.issuer),
 		jwt.WithExpirationRequired(),

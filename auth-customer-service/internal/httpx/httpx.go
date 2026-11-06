@@ -1,5 +1,4 @@
-// Package httpx holds the JSON response envelope, request decoding and the
-// single place where errors are turned into HTTP responses.
+// json response format, request decoding and error handling
 package httpx
 
 import (
@@ -14,7 +13,7 @@ import (
 	"package-tracker/auth-customer-service/internal/apperr"
 )
 
-// MaxBodyBytes caps request bodies so a client cannot send gigabytes of JSON.
+// max request body size
 const MaxBodyBytes = 1 << 20 // 1 MiB
 
 type errorBody struct {
@@ -23,7 +22,7 @@ type errorBody struct {
 	Fields  map[string]string `json:"fields,omitempty"`
 }
 
-// envelope is the response format shared by every endpoint:
+// every response has this shape:
 //
 //	{ "success": true,  "data": {...}, "error": null }
 //	{ "success": false, "data": null,  "error": { "code", "message", "fields" } }
@@ -44,25 +43,22 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_, _ = w.Write(append(body, '\n'))
 }
 
-// OK writes a successful response.
 func OK(w http.ResponseWriter, status int, data any) {
 	writeJSON(w, status, envelope{Success: true, Data: data})
 }
 
-// Fail writes an error response.
 func Fail(w http.ResponseWriter, status int, code, message string, fields map[string]string) {
 	writeJSON(w, status, envelope{Error: &errorBody{Code: code, Message: message, Fields: fields}})
 }
 
-// DecodeJSON reads exactly one JSON object from the request body into dst and
-// returns an *apperr.Error describing what is wrong when it cannot.
+// reads one json object from the body, returns an error if it's wrong
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(dst); err != nil {
 		return decodeError(err)
 	}
-	// Anything after the first JSON value is an error.
+	// more than one json value is an error
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return apperr.BadRequest("INVALID_JSON", "Request body must contain a single JSON object.")
 	}
@@ -91,11 +87,11 @@ func decodeError(err error) error {
 	}
 }
 
-// HandlerFunc is an http handler that returns an error instead of writing it.
+// a handler that returns the error instead of writing it
 type HandlerFunc func(w http.ResponseWriter, r *http.Request) error
 
-// Wrap runs h and converts any returned error into the standard error
-// response. This is the one place that decides which status code an error gets:
+// runs the handler and turns any error it returns into the standard error response.
+// this is the one place that picks the status code:
 //
 //	*apperr.Error                       -> its own status/code/message
 //	context deadline exceeded           -> 503 DATABASE_TIMEOUT
@@ -116,7 +112,7 @@ func Wrap(log *slog.Logger, h HandlerFunc) http.HandlerFunc {
 			Fail(w, http.StatusServiceUnavailable, "DATABASE_TIMEOUT",
 				"The database did not respond in time. Please try again.", nil)
 		case errors.Is(err, context.Canceled):
-			// The client disconnected; nobody is left to read a response.
+			// client left, nobody to answer
 		case errors.Is(err, apperr.ErrUnavailable), errors.Is(err, driver.ErrBadConn):
 			log.Error("dependency unavailable", "method", r.Method, "path", r.URL.Path, "error", err)
 			Fail(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE",

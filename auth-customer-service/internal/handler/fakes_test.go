@@ -12,13 +12,13 @@ import (
 	"package-tracker/auth-customer-service/internal/store"
 )
 
-// fakeHasher is not secure; it only lets tests run without bcrypt.
+// fake hasher so tests don't need bcrypt
 type fakeHasher struct{}
 
 func (fakeHasher) Hash(pw string) (string, error) { return "hashed:" + pw, nil }
 func (fakeHasher) Compare(hash, pw string) bool   { return hash == "hashed:"+pw }
 
-// fakeTokens issues "t:<id>:<role>" tokens; the literal token "expired" is expired.
+// fake tokens like "t:<id>:<role>", the token "expired" is expired
 type fakeTokens struct{}
 
 func (fakeTokens) Issue(id int64, role string) (string, time.Time, error) {
@@ -87,7 +87,7 @@ type fakeOrders struct {
 
 func newFakeOrders() *fakeOrders { return &fakeOrders{orders: map[int64]model.Order{}} }
 
-// put stores an order directly, e.g. to set up a courier assignment.
+// adds an order directly (to set up a courier)
 func (f *fakeOrders) put(o model.Order) int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()

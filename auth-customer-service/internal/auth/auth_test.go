@@ -54,19 +54,19 @@ func TestTamperedAndForeignTokensAreRejected(t *testing.T) {
 	m := newManager(time.Hour)
 	token, _, _ := m.Issue(1, "user")
 
-	// Re-sign check: a token signed with a different secret.
+	// signed with another secret
 	other, _, _ := NewTokenManager("a-completely-different-secret-of-32-chars", testIssuer, time.Hour).Issue(1, "admin")
 
-	// A token from a different issuer, even with the right secret.
+	// wrong issuer
 	foreignIssuer, _, _ := NewTokenManager(testSecret, "someone-else", time.Hour).Issue(1, "admin")
 
-	// Swap the payload (user 1 -> admin 99) but keep the old signature.
+	// change the payload but keep the old signature
 	parts := strings.Split(token, ".")
 	forgedPayload := `{"sub":"99","iss":"` + testIssuer + `","role":"admin","exp":4102444800}`
 	forged := base64.RawURLEncoding.EncodeToString([]byte(forgedPayload))
 	tampered := parts[0] + "." + forged + "." + parts[2]
 
-	// "alg: none" token with no signature at all.
+	// alg none token, no signature
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
 	none := header + "." + forged + "."
 
@@ -84,8 +84,7 @@ func TestTamperedAndForeignTokensAreRejected(t *testing.T) {
 	}
 }
 
-// TestTokenFollowsTheTeamContract checks the exact claims the courier/admin
-// service needs: sub = numeric user ID as a string, iss = JWT_ISSUER, exp set.
+// checks the token has what the other service needs (sub, iss, exp)
 func TestTokenFollowsTheTeamContract(t *testing.T) {
 	token, _, err := newManager(time.Hour).Issue(7, "user")
 	if err != nil {
@@ -116,7 +115,7 @@ func TestTokenFollowsTheTeamContract(t *testing.T) {
 		t.Error("exp is missing")
 	}
 
-	// Same checks as the other service's auth.UserID (ToolsProject/internal/auth/token.go).
+	// same checks the other service does
 	other := &jwt.RegisteredClaims{}
 	parsed, err := jwt.ParseWithClaims(token, other,
 		func(*jwt.Token) (any, error) { return []byte(testSecret), nil },

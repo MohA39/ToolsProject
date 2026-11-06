@@ -12,7 +12,7 @@ import (
 	"package-tracker/auth-customer-service/internal/store"
 )
 
-// Register implements POST /api/auth/register (feature #1).
+// POST /api/auth/register (#1)
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) error {
 	var req registerRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
@@ -56,7 +56,7 @@ type loginResponse struct {
 	User      *model.User `json:"user"`
 }
 
-// Login implements POST /api/auth/login (feature #2).
+// POST /api/auth/login (#2)
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
 	var req loginRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
@@ -74,8 +74,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
 		return apperr.Validation(fields)
 	}
 
-	// The same message is used for "no such email" and "wrong password" so the
-	// endpoint cannot be used to find out which emails are registered.
+	// same message for unknown email and wrong password, so emails can't be guessed
 	invalid := apperr.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password.")
 
 	user, err := h.users.GetByEmail(r.Context(), email)
@@ -86,9 +85,8 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	// An empty hash is an account without a password (the team's demo seed) and a
-	// disabled account may not log in. Both still cost one hash comparison, so the
-	// response time does not reveal which emails exist.
+	// no password (demo users) or disabled account: can't log in.
+	// still do one compare so the timing looks the same
 	if user.PasswordHash == "" || user.Disabled {
 		h.hasher.Compare(h.dummyHash, req.Password)
 		return invalid

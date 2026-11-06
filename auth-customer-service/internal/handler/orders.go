@@ -14,7 +14,7 @@ import (
 	"package-tracker/auth-customer-service/internal/store"
 )
 
-// CreateOrder implements POST /api/orders (feature #4).
+// POST /api/orders (#4)
 func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) error {
 	caller, err := h.caller(r)
 	if err != nil {
@@ -44,7 +44,7 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// MyOrders implements GET /api/orders/my-orders (feature #5).
+// GET /api/orders/my-orders (#5)
 func (h *Handler) MyOrders(w http.ResponseWriter, r *http.Request) error {
 	caller, err := h.caller(r)
 	if err != nil {
@@ -55,13 +55,13 @@ func (h *Handler) MyOrders(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if orders == nil {
-		orders = []model.Order{} // serialise as [] rather than null
+		orders = []model.Order{} // send [] not null
 	}
 	httpx.OK(w, http.StatusOK, orders)
 	return nil
 }
 
-// GetOrder implements GET /api/orders/{id} (feature #6, details).
+// GET /api/orders/{id} (#6)
 func (h *Handler) GetOrder(w http.ResponseWriter, r *http.Request) error {
 	caller, err := h.caller(r)
 	if err != nil {
@@ -78,7 +78,7 @@ func (h *Handler) GetOrder(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// CancelOrder implements POST /api/orders/{id}/cancel (feature #6, cancel).
+// POST /api/orders/{id}/cancel (#6)
 func (h *Handler) CancelOrder(w http.ResponseWriter, r *http.Request) error {
 	caller, err := h.caller(r)
 	if err != nil {
@@ -96,8 +96,7 @@ func (h *Handler) CancelOrder(w http.ResponseWriter, r *http.Request) error {
 			fmt.Sprintf("Only PENDING orders can be cancelled (this order is %s).", order.Status))
 	}
 
-	// The store re-checks the status inside the UPDATE, so a courier who picks
-	// the order up between the check above and this call still wins the race.
+	// the update also checks the status, so if a courier picked it up in the meantime it fails
 	if err := h.orders.CancelPending(r.Context(), order.ID, caller.UserID); err != nil {
 		if errors.Is(err, store.ErrNotCancellable) {
 			return apperr.Conflict("ORDER_NOT_CANCELLABLE",
@@ -114,7 +113,7 @@ func (h *Handler) CancelOrder(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// loadOrder reads {id} from the path and fetches that order.
+// gets the order for the {id} in the url
 func (h *Handler) loadOrder(r *http.Request) (*model.Order, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -127,8 +126,7 @@ func (h *Handler) loadOrder(r *http.Request) (*model.Order, error) {
 	return order, err
 }
 
-// canView: the customer who placed the order, the courier it is assigned to,
-// and admins may read it.
+// who can see an order: the owner, the courier it's assigned to, and admins
 func canView(c identity.Identity, o *model.Order) bool {
 	switch {
 	case c.Role == model.RoleAdmin:

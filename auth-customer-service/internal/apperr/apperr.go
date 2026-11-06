@@ -1,4 +1,4 @@
-// Package apperr defines errors that know how they should look to an API client.
+// errors with a status code and message for the client
 package apperr
 
 import (
@@ -6,18 +6,17 @@ import (
 	"net/http"
 )
 
-// Error carries everything the HTTP layer needs to build an error response.
+// an error that knows its http status and code
 type Error struct {
 	Status  int
 	Code    string
 	Message string
-	Fields  map[string]string // per-field validation messages (optional)
+	Fields  map[string]string // messages per field (optional)
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
-// ErrUnavailable marks a failure to reach a dependency, e.g. the database is
-// down or the connection dropped. The HTTP layer turns it into a 503.
+// can't reach the database or something else we depend on (becomes a 503)
 var ErrUnavailable = errors.New("dependency unavailable")
 
 func New(status int, code, message string) *Error {

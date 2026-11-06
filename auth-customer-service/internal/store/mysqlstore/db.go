@@ -1,4 +1,4 @@
-// Package mysqlstore is the MySQL implementation of the store interfaces.
+// mysql version of the store
 package mysqlstore
 
 import (
@@ -43,8 +43,7 @@ func dsn(cfg Config, database string) string {
 	return c.FormatDSN()
 }
 
-// Connect waits for MySQL to accept connections, creates the database if it
-// does not exist, opens the connection pool and applies the schema.
+// waits for mysql, creates the database if needed, then runs the schema
 func Connect(ctx context.Context, cfg Config, log *slog.Logger) (*sql.DB, error) {
 	server, err := sql.Open("mysql", dsn(cfg, ""))
 	if err != nil {
@@ -78,8 +77,7 @@ func Connect(ctx context.Context, cfg Config, log *slog.Logger) (*sql.DB, error)
 	return db, nil
 }
 
-// waitReady retries for about a minute, so the service can start while the
-// MySQL container is still booting.
+// retries for about a minute in case the mysql container is still starting
 func waitReady(ctx context.Context, db *sql.DB, cfg Config, log *slog.Logger) error {
 	const attempts = 30
 	var lastErr error
@@ -90,7 +88,7 @@ func waitReady(ctx context.Context, db *sql.DB, cfg Config, log *slog.Logger) er
 		if lastErr == nil {
 			return nil
 		}
-		// A wrong password will not fix itself by waiting, so stop right away.
+		// wrong password won't fix itself, so stop
 		if isAccessDenied(lastErr) {
 			return fmt.Errorf("MySQL at %s refused the login for user %q. Check DB_USER and DB_PASSWORD in .env. "+
 				"If another MySQL is also running on this port, that is the one answering: %w",
@@ -106,7 +104,7 @@ func waitReady(ctx context.Context, db *sql.DB, cfg Config, log *slog.Logger) er
 	return fmt.Errorf("MySQL is not reachable (check DB_HOST/DB_PORT/DB_USER/DB_PASSWORD): %w", lastErr)
 }
 
-// Migrate runs every embedded .sql file in name order.
+// runs the .sql files in order
 func Migrate(ctx context.Context, db *sql.DB) error {
 	entries, err := migrationFiles.ReadDir("migrations")
 	if err != nil {
@@ -126,7 +124,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// splitStatements drops "--" comment lines and splits the script on ';'.
+// removes -- comments and splits on ;
 func splitStatements(script string) []string {
 	var kept []string
 	for _, line := range strings.Split(script, "\n") {
@@ -144,7 +142,7 @@ func splitStatements(script string) []string {
 	return out
 }
 
-// mysqlAccessDenied is MySQL's error number for a rejected login.
+// mysql error number for wrong login
 const mysqlAccessDenied = 1045
 
 func isAccessDenied(err error) bool {
@@ -152,8 +150,7 @@ func isAccessDenied(err error) bool {
 	return errors.As(err, &me) && me.Number == mysqlAccessDenied
 }
 
-// translate marks "cannot reach the database" failures so the HTTP layer can
-// answer 503 instead of 500. Timeouts and cancellations pass through untouched.
+// connection problems become ErrUnavailable so the api answers 503, not 500
 func translate(err error) error {
 	if err == nil {
 		return nil

@@ -29,8 +29,7 @@ type registerInput struct {
 	Name, Email, Phone, Password, Role string
 }
 
-// validateRegister cleans the input and collects every problem at once so the
-// frontend can show all field errors in a single round trip.
+// cleans the input and collects all the errors together
 func validateRegister(req registerRequest) (registerInput, map[string]string) {
 	fields := map[string]string{}
 
@@ -62,7 +61,7 @@ func validateRegister(req registerRequest) (registerInput, map[string]string) {
 		fields["password"] = msg
 	}
 
-	// Admin accounts cannot be created through the public registration endpoint.
+	// no admin accounts through register
 	role := strings.ToLower(strings.TrimSpace(req.Role))
 	switch role {
 	case "":

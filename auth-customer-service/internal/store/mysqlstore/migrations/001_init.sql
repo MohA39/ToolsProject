@@ -1,10 +1,5 @@
--- Shared schema for the Package Tracker backend (MySQL 8.0.16+).
---
--- This is the team's schema (ToolsProject/database/schema.sql) with
--- IF NOT EXISTS added, so this service can start against an empty database
--- or against one the team's docker compose already initialised. Keep the two
--- files in sync: if the team changes schema.sql, change this file the same way.
--- Timestamps are stored in UTC.
+-- same as the team's database/schema.sql but with IF NOT EXISTS
+-- (if schema.sql changes, change this file too)
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -41,7 +36,7 @@ CREATE TABLE IF NOT EXISTS orders (
     INDEX idx_orders_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- One row per status change (not for creation). Deleting an order deletes its history.
+-- one row per status change
 CREATE TABLE IF NOT EXISTS order_status_history (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     order_id BIGINT NOT NULL,

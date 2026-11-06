@@ -12,7 +12,7 @@ import (
 	"package-tracker/auth-customer-service/internal/store"
 )
 
-// mysqlDuplicateEntry is MySQL's error number for a violated UNIQUE constraint.
+// mysql error number for a duplicate entry
 const mysqlDuplicateEntry = 1062
 
 type UserStore struct {
@@ -52,7 +52,7 @@ func (s *UserStore) GetByEmail(ctx context.Context, email string) (*model.User, 
 
 	var (
 		u      model.User
-		hash   sql.NullString // NULL for accounts created without a password (the team's demo seed)
+		hash   sql.NullString // can be NULL (demo users)
 		active bool
 	)
 	err := s.db.QueryRowContext(ctx, qUserByEmail, email).Scan(
@@ -63,7 +63,7 @@ func (s *UserStore) GetByEmail(ctx context.Context, email string) (*model.User, 
 	if err != nil {
 		return nil, translate(err)
 	}
-	u.PasswordHash = hash.String // "" when NULL; an empty hash never matches a password
+	u.PasswordHash = hash.String // "" if NULL
 	u.Disabled = !active
 	return &u, nil
 }

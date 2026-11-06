@@ -8,7 +8,6 @@ import (
 	"package-tracker/auth-customer-service/internal/model"
 )
 
-// Routes wires every endpoint to its middleware and returns the root handler.
 func (h *Handler) Routes(parser middleware.TokenParser, corsOrigins []string) http.Handler {
 	authenticated := middleware.Authenticate(parser)
 	customerOnly := middleware.RequireRole(model.RoleUser)
@@ -16,20 +15,20 @@ func (h *Handler) Routes(parser middleware.TokenParser, corsOrigins []string) ht
 
 	mux := http.NewServeMux()
 
-	// Public
+	// public
 	mux.Handle("POST /api/auth/register", wrap(h.Register))
 	mux.Handle("POST /api/auth/login", wrap(h.Login))
 	mux.Handle("GET /health", wrap(h.Health))
 
-	// Customer ("user" role) only
+	// customers only
 	mux.Handle("POST /api/orders", authenticated(customerOnly(wrap(h.CreateOrder))))
 	mux.Handle("GET /api/orders/my-orders", authenticated(customerOnly(wrap(h.MyOrders))))
 	mux.Handle("POST /api/orders/{id}/cancel", authenticated(customerOnly(wrap(h.CancelOrder))))
 
-	// Any signed-in user; GetOrder decides who may see which order.
+	// any logged in user (GetOrder checks who can see it)
 	mux.Handle("GET /api/orders/{id}", authenticated(wrap(h.GetOrder)))
 
-	// Everything else gets a JSON 404 instead of Go's plain-text one.
+	// anything else gets a json 404
 	mux.Handle("/", wrap(notFound))
 
 	return middleware.Chain(mux,

@@ -31,8 +31,7 @@ func TestSplitStatementsIgnoresCommentsAndBlanks(t *testing.T) {
 	}
 }
 
-// The schema is shared with the courier/admin service, so the columns the SQL in
-// queries.go relies on must exist in the migration under exactly these names.
+// the columns used by queries.go must exist in the schema with the same names
 func TestMigrationHasTheColumnsTheQueriesUse(t *testing.T) {
 	raw, err := migrationFiles.ReadFile("migrations/001_init.sql")
 	if err != nil {

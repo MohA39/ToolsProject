@@ -53,8 +53,7 @@ type apiResponse struct {
 	}
 }
 
-// call sends a request through the full router. body may be a string (sent raw),
-// nil, or anything that can be marshalled to JSON.
+// sends a request through the router (body can be a raw string, nil or anything to marshal)
 func (e *testEnv) call(method, path, token string, body any) apiResponse {
 	e.t.Helper()
 	var reader io.Reader
@@ -104,7 +103,7 @@ func (r apiResponse) expectError(t *testing.T, status int, code string) {
 	}
 }
 
-// register creates an account and logs in, returning the bearer token and user id.
+// registers and logs in, returns the token and user id
 func (e *testEnv) register(email, role string) (token string, id int64) {
 	e.t.Helper()
 	res := e.call("POST", "/api/auth/register", "", map[string]string{
@@ -130,8 +129,6 @@ func validOrder() map[string]string {
 		"delivery_time":    "2026-11-10T14:30:00Z",
 	}
 }
-
-// ---------- registration ----------
 
 func TestRegisterSuccess(t *testing.T) {
 	e := newEnv(t)
@@ -244,8 +241,6 @@ func TestBadRequestBodies(t *testing.T) {
 	}
 }
 
-// ---------- login ----------
-
 func TestLoginSuccess(t *testing.T) {
 	e := newEnv(t)
 	_, id := e.register("login@example.com", "")
@@ -293,15 +288,13 @@ func TestLoginRefusedForDisabledAndPasswordlessAccounts(t *testing.T) {
 	u := e.users.byMail["disabled@example.com"]
 	u.Disabled = true
 	e.users.byMail["disabled@example.com"] = u
-	// An account from the team's demo seed: no password at all.
+	// demo user from the other service, no password
 	e.users.byMail["seeded@example.com"] = model.User{ID: 99, Email: "seeded@example.com", Role: "courier"}
 	e.users.mu.Unlock()
 
 	login("disabled@example.com").expectError(t, 401, "INVALID_CREDENTIALS")
 	login("seeded@example.com").expectError(t, 401, "INVALID_CREDENTIALS")
 }
-
-// ---------- authentication & roles ----------
 
 func TestAuthRequired(t *testing.T) {
 	e := newEnv(t)
@@ -346,8 +339,6 @@ func TestCustomerEndpointsRejectOtherRoles(t *testing.T) {
 		e.call("POST", fmt.Sprintf("/api/orders/%d/cancel", id), token, nil).expectError(t, 403, "FORBIDDEN")
 	}
 }
-
-// ---------- create order ----------
 
 func TestCreateOrderSuccess(t *testing.T) {
 	e := newEnv(t)
@@ -434,8 +425,6 @@ func TestCreateOrderAcceptsTimezoneOffsets(t *testing.T) {
 	}
 }
 
-// ---------- my orders ----------
-
 func TestMyOrdersOnlyReturnsOwnOrdersNewestFirst(t *testing.T) {
 	e := newEnv(t)
 	alice, _ := e.register("alice@example.com", "")
@@ -480,8 +469,6 @@ func TestMyOrdersRouteIsNotTreatedAsAnOrderID(t *testing.T) {
 		t.Errorf("/my-orders matched the {id} route: %d %s", res.Status, res.Raw)
 	}
 }
-
-// ---------- order details ----------
 
 func TestOrderDetailsAccessRules(t *testing.T) {
 	e := newEnv(t)
@@ -536,8 +523,6 @@ func TestOrderDetailsWithoutCourierHasNullCourier(t *testing.T) {
 	}
 }
 
-// ---------- cancel ----------
-
 func TestCancelPendingOrder(t *testing.T) {
 	e := newEnv(t)
 	token, _ := e.register("cancel@example.com", "")
@@ -552,7 +537,7 @@ func TestCancelPendingOrder(t *testing.T) {
 	if got := e.orders.status(id); got != model.StatusCancelled {
 		t.Errorf("stored status = %s, want CANCELLED", got)
 	}
-	// Cancelling again is a conflict, not a success.
+	// cancelling twice gives 409
 	e.call("POST", path, token, nil).expectError(t, 409, "ORDER_NOT_CANCELLABLE")
 }
 
@@ -591,8 +576,7 @@ func TestCancelNotFoundAndBadID(t *testing.T) {
 }
 
 func TestCancelLosesRaceAgainstCourier(t *testing.T) {
-	// The handler sees PENDING, but by the time CancelPending runs a courier has
-	// picked the order up: the store reports ErrNotCancellable and we answer 409.
+	// handler sees PENDING but a courier picks it up before the cancel runs -> 409
 	e := newEnv(t)
 	token, uid := e.register("race@example.com", "")
 	id := e.orders.put(model.Order{UserID: uid, Status: model.StatusPending})
@@ -615,8 +599,6 @@ func (r *racingOrders) CancelPending(ctx context.Context, orderID, userID int64)
 	r.mu.Unlock()
 	return r.fakeOrders.CancelPending(ctx, orderID, userID)
 }
-
-// ---------- infrastructure errors ----------
 
 func TestInfrastructureErrorsMapToCleanResponses(t *testing.T) {
 	tests := []struct {
@@ -647,8 +629,6 @@ func TestInfrastructureErrorsMapToCleanResponses(t *testing.T) {
 		})
 	}
 }
-
-// ---------- misc ----------
 
 func TestUnknownRouteReturnsJSON404(t *testing.T) {
 	newEnv(t).call("GET", "/api/nope", "", nil).expectError(t, 404, "NOT_FOUND")

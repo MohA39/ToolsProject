@@ -1,6 +1,5 @@
-# Local MySQL for development: `docker compose up -d` (open Docker Desktop first).
-# The values match .env.example. It is published on port 3307 so it cannot clash
-# with a MySQL that is already installed on your computer (those use 3306).
+# local MySQL for development: docker compose up -d (open Docker Desktop first)
+# port 3307 so it doesn't clash with a MySQL installed on your computer (3306)
 services:
   mysql:
     image: mysql:8.0

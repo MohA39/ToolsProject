@@ -1,4 +1,4 @@
-// Command server runs the Auth & Customer microservice.
+// starts the auth and customer service
 package main
 
 import (
@@ -87,8 +87,7 @@ func run(log *slog.Logger) error {
 	}
 }
 
-// seedAdmin creates the admin account from ADMIN_EMAIL / ADMIN_PASSWORD if it
-// does not exist yet. Admins cannot register through the public API.
+// makes the admin account from the .env if it doesn't exist yet
 func seedAdmin(ctx context.Context, cfg config.Config, users store.UserStore,
 	hasher handler.PasswordHasher, log *slog.Logger) error {
 
