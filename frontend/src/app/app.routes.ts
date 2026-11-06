@@ -1,4 +1,4 @@
-
+import { CourierAssignmentsComponent } from './pages/admin/courier-assignments/courier-assignments.component';
 import { UpdateStatusComponent } from './pages/courier/update-status/update-status.component';
 import { AssignedOrdersComponent } from './pages/courier/assigned-orders/assigned-orders.component';
 import { OrderDetailsComponent } from './pages/order-details/order-details.component';
@@ -26,45 +26,55 @@ const authGuard: CanActivateFn = (route) => {
 };
 
 export const routes: Routes = [
-{ path: '', redirectTo: 'login', pathMatch: 'full' },
-{ path: 'register', component: RegisterComponent },
-{ path: 'login', component: LoginComponent },
-{
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  { path: 'register', component: RegisterComponent },
+  { path: 'login', component: LoginComponent },
+  {
     path: 'create-order',
     component: CreateOrderComponent,
     canActivate: [authGuard],
     data: { role: 'user' }
   },
-{
+  {
     path: 'my-orders',
     component: MyOrdersComponent,
     canActivate: [authGuard],
     data: { role: 'user' }
   },
-{
+  {
     path: 'admin/orders',
     component: ManageOrdersComponent,
     canActivate: [authGuard],
     data: { role: 'admin' }
   },
-{
+  {
   path: 'preview/order-details/:id',
   component: OrderDetailsComponent,
   data: { demo: true }
   },
-{
+  {
   path: 'orders/:id',
   component: OrderDetailsComponent,
   canActivate: [authGuard],
   data: { role: 'user' }
   },
-{
+  {
   path: 'preview/courier/assigned-orders',
   component: AssignedOrdersComponent
   },
-{
+  {
   path: 'preview/courier/update-status/:id',
   component: UpdateStatusComponent
   },
-{ path: '**', redirectTo: 'login' }
+  {
+  path: 'preview/admin/courier-assignments',
+  component: CourierAssignmentsComponent
+  },
+  {
+  path: 'admin/courier-assignments',
+  component: CourierAssignmentsComponent,
+  canActivate: [authGuard],
+  data: { role: 'admin' }
+  },
+  { path: '**', redirectTo: 'login' }
 ];
