@@ -1,4 +1,4 @@
-package api
+package identity
 
 import (
 	"context"
@@ -19,8 +19,9 @@ import (
 	"package-tracker/internal/auth"
 )
 
-// how long a login token is valid
-const customerTokenLifetime = 24 * time.Hour
+// how long a login token is valid. A disabled account can't log in again,
+// but a token it already has keeps working until it expires
+const tokenLifetime = 24 * time.Hour
 
 var (
 	emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
@@ -158,11 +159,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	var (
 		id     int64
+		role   string
 		hash   sql.NullString // NULL for the demo users
 		active bool
 	)
-	err := s.DB.QueryRowContext(r.Context(), `SELECT id, password_hash, is_active FROM users WHERE email = ?`, email).
-		Scan(&id, &hash, &active)
+	err := s.DB.QueryRowContext(r.Context(), `SELECT id, role, password_hash, is_active FROM users WHERE email = ?`, email).
+		Scan(&id, &role, &hash, &active)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		writeError(w, err)
 		return
@@ -179,7 +181,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, invalid)
 		return
 	}
-	token, err := auth.NewToken(id, s.JWTSecret, s.JWTIssuer, customerTokenLifetime)
+	// the role goes into the token, so the orders service doesn't need the users table
+	token, err := auth.NewToken(id, role, s.JWTSecret, s.JWTIssuer, tokenLifetime)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -192,7 +195,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token":      token,
 		"token_type": "Bearer",
-		"expires_at": time.Now().UTC().Add(customerTokenLifetime),
+		"expires_at": time.Now().UTC().Add(tokenLifetime),
 		"user":       account,
 	})
 }

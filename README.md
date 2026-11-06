@@ -1,19 +1,23 @@
 # Courier logistics backend
 
-Go and MySQL implementation of Phase 1 features 7–10. Uses `net/http`, `database/sql`, the MySQL driver and `golang-jwt`. Registration, login, merchant order creation and the frontend belong to the other project parts.
+Go and MySQL backend of the package tracker, split into an identity service and an orders service. Uses `net/http`, `database/sql`, the MySQL driver and `golang-jwt`. The frontend is a separate project.
 
 ## Services in this repository
 
-Two Go services share one MySQL database (`database/schema.sql`) and one JWT secret, so a token from the customer service's login also works on the courier/admin service.
+The backend is two services. They share one MySQL database, but each service only reads and writes its own tables.
 
-| Service | Code | Port | Features |
-| --- | --- | --- | --- |
-| Customer service (accounts and customer orders) | `cmd/customer-service`; `customer.go`, `accounts.go`, `customer_orders.go` in `internal/api` | 8081 | #1 register, #2 login, #4 create order, #5 my orders, #6 order details and cancel. See [docs/customer-service.md](docs/customer-service.md). |
-| Courier/admin service | `cmd/server`, `internal/api` | 8080 | #7 to #10, described in the rest of this file. |
+| Service | Code | Port | Features | Owns |
+| --- | --- | --- | --- | --- |
+| Identity | `cmd/identity-service`, `internal/identity` | 8081 | #1 register, #2 login. See [docs/identity-service.md](docs/identity-service.md). | `users` |
+| Orders | `cmd/server`, `internal/api` | 8080 | #4 create order, #5 my orders, #6 order details and cancel, #7–#10 courier and admin, described in this file | `orders`, `order_status_history` |
 
-Both services use the same `internal/api` code for the login check, JSON responses, errors and the order model, and the same `internal/auth` token code: the customer service issues tokens, both check them. Each service is its own program with its own image (`Dockerfile` and `Dockerfile.customer`).
+How they talk to each other:
 
-`docker compose up --build -d` starts MySQL and both services. Put `JWT_SECRET` in a `.env` file first (see `.env.example`).
+* **Token:** login on the identity service returns a JWT with the user's id (`sub`) and `role`, made with `internal/auth`. The orders service checks the token itself with the shared `JWT_SECRET`, so it doesn't need to call the identity service or read `users` to know who is calling.
+* **User details:** when the orders service needs to know about a user (a courier's name and phone for order details, whether a courier is active before assigning, the courier list for admins), it calls the identity service: `GET /internal/users/{id}` and `GET /internal/couriers`, with the shared `INTERNAL_API_KEY` in the `X-Internal-Key` header. If the identity service is down, those requests answer **503** and everything else keeps working.
+* **Trade-off:** a disabled account can't log in again, but a token it already has works until it expires.
+
+Shared code: `internal/auth` (token format) and `internal/cors`. Each service has its own image (`Dockerfile.identity` and `Dockerfile`). `docker compose up --build -d` starts MySQL and both services. Put `JWT_SECRET` and `INTERNAL_API_KEY` in a `.env` file first (see `.env.example`).
 
 ## Run with Docker
 
@@ -21,21 +25,22 @@ Requires Docker Desktop with its engine running. From this folder in PowerShell:
 
 ```powershell
 $env:JWT_SECRET = 'local-demo-secret-change-before-deployment-123'
+$env:INTERNAL_API_KEY = 'local-demo-internal-key-123'
 docker compose up --build -d
-docker compose logs api
+docker compose logs orders identity
 ```
 
-The API runs at `http://localhost:8080`. MySQL runs on `localhost:3306`. Database credentials in Compose are for local development. Schema and sample data are loaded **only when the MySQL volume is first created**. `docker compose down` stops the services and keeps the data.
+The orders service runs at `http://localhost:8080` and the identity service at `http://localhost:8081`. MySQL runs on `localhost:3306`. Database credentials in Compose are for local development. Schema and sample data are loaded **only when the MySQL volume is first created**. `docker compose down` stops the services and keeps the data.
 
 If a local MySQL server already uses port 3306, set `MYSQL_PORT=3307` in a `.env` file before starting Compose. The container database will then be reachable at `localhost:3307`; the API still uses `db:3306` internally. Use the chosen host port in any local MySQL connection or `MYSQL_TEST_DSN`.
 
-You can also store `JWT_SECRET` in `.env` so it persists across PowerShell sessions. This file is ignored by Git. If `docker compose exec api ...` reports that the service is not running, run `docker compose up -d` and check its output, then `docker compose ps -a`. Empty API logs can mean startup failed before the API container ran.
+You can also store `JWT_SECRET` in `.env` so it persists across PowerShell sessions. This file is ignored by Git. If `docker compose exec orders ...` reports that the service is not running, run `docker compose up -d` and check its output, then `docker compose ps -a`. Empty API logs can mean startup failed before the API container ran.
 
 Generate tokens for the seeded admin and courier:
 
 ```powershell
-docker compose exec api devtoken -user 1
-docker compose exec api devtoken -user 2
+docker compose exec orders devtoken -user 1 -role admin
+docker compose exec orders devtoken -user 2 -role courier
 ```
 
 Tokens expire after one hour. Send them as `Authorization: Bearer <token>`.
@@ -64,25 +69,31 @@ Set environment variables in PowerShell:
 $env:MYSQL_DSN = 'tracker:tracker_dev@tcp(127.0.0.1:3306)/package_tracker?parseTime=true&loc=UTC'
 $env:JWT_SECRET = 'local-demo-secret-change-before-deployment-123'
 $env:JWT_ISSUER = 'package-tracker'
+$env:INTERNAL_API_KEY = 'local-demo-internal-key-123'
 go mod download
-go run ./cmd/server
+go run ./cmd/identity-service   # in its own terminal
+go run ./cmd/server             # in another terminal
 ```
 
 In another terminal with the same JWT environment variables:
 
 ```powershell
-go run ./cmd/devtoken -user 1
-go run ./cmd/devtoken -user 2
+go run ./cmd/devtoken -user 1 -role admin
+go run ./cmd/devtoken -user 2 -role courier
 ```
 
-`.env.example` lists configuration values. The Go executable reads shell environment variables; Docker Compose also supports a `.env` file. `HTTP_ADDR` defaults to `:8080`.
+`.env.example` lists configuration values. The Go executable reads shell environment variables; Docker Compose also supports a `.env` file. `HTTP_ADDR` defaults to `:8080`, `IDENTITY_HTTP_ADDR` to `:8081`, and `IDENTITY_URL` (where the orders service finds the identity service) to `http://localhost:8081`.
 
 ## Endpoints
 
-All endpoints require authentication and the role shown. Send request bodies as JSON.
+Orders service endpoints. All of them require authentication and the role shown. Send request bodies as JSON. Register and login are on the identity service, see [docs/identity-service.md](docs/identity-service.md).
 
 | Method | Path | Role | Body / query |
 | --- | --- | --- | --- |
+| POST | `/api/orders` | user | `{"pickup_location":"12 Tahrir Sq, Cairo","dropoff_location":"45 Nile Corniche, Giza","package_details":"Small box","delivery_time":"2026-11-10T14:30:00Z"}` |
+| GET | `/api/orders/my-orders` | user | `page`, `limit` |
+| GET | `/api/orders/{id}` | owner, assigned courier, admin | No body; includes `courier` (name and phone) or `null` |
+| POST | `/api/orders/{id}/cancel` | user (owner) | No body; only while `PENDING` |
 | GET | `/api/courier/orders` | courier | `page`, `limit`, `status` |
 | PATCH | `/api/courier/orders/{id}/response` | courier | `{"response":"accept"}` or `{"response":"decline"}` |
 | PATCH | `/api/courier/orders/{id}/status` | courier | `{"status":"PICKED_UP","note":"Collected package"}` |
@@ -99,11 +110,12 @@ Order lists return `{"orders":[...],"page":1,"limit":20,"total":3}`. Mutations e
 Successful reads and updates return **200**. Deletion returns **204** with no body. Errors use `{"error":"message"}`:
 
 - **400**: malformed JSON, unknown body fields, invalid IDs, filters or status values; invalid/inactive target courier.
-- **401**: missing, invalid or expired token, nonexistent user or disabled account.
+- **401**: missing, invalid or expired token.
 - **403**: wrong role or an order assigned to someone else.
 - **404**: order does not exist.
 - **409**: invalid transition, assignment not yet accepted, duplicate response or conflicting assignment.
 - **500**: unexpected database/server failure; details are logged on the server.
+- **503**: the identity service can't be reached (only for requests that need user details).
 
 ## Order rules
 
@@ -126,13 +138,13 @@ Assignment:  UNASSIGNED -> PENDING -> ACCEPTED
 
 The order count and page are separate read queries, so totals can change during concurrent activity. There is no courier capacity limit, notification service, assignment history or history-reading endpoint in this part.
 
-## Connect to the team's login and schema
+## Tokens and schema
 
-Login should issue **HS256** JWTs with a numeric user ID encoded as a string in `sub`, the configured `iss`, and a future `exp`. `internal/auth.NewToken` can issue this format. The JWT secret must have at least 32 characters and must match across the team's services. Tokens with a different signing algorithm are rejected. Extra claims such as `role` are ignored: every request reads the current role and active flag from MySQL.
+The identity service's login issues **HS256** JWTs with `internal/auth.NewToken`: the user ID as a string in `sub`, the user's `role` (`user`, `courier` or `admin`), the configured `iss` and a future `exp`. The orders service checks them with `internal/auth.Parse` and takes the user ID and role from the token. The JWT secret must have at least 32 characters and must match across both services. Tokens with a different signing algorithm, an unknown role or no expiry are rejected.
 
 `RequireRole("courier")` and `RequireRole("admin")` run after authentication. Admins use their own endpoints; they do not impersonate couriers.
 
-The schema is a starting point for an empty database. Merge these fields/tables into the team's schema before using it with an existing backend. User IDs reference `users.id`; courier accounts have `role='courier'` and `is_active=TRUE`. New orders default to `PENDING` / `UNASSIGNED`. Seeded accounts have a NULL password hash and are usable only with the local token helper until proper account registration is connected. Do not treat a NULL password hash as a valid login.
+`database/schema.sql` is shared by both services. User IDs in `orders` reference `users.id`; courier accounts have `role='courier'` and `is_active=TRUE`. New orders default to `PENDING` / `UNASSIGNED`. Seeded accounts have a NULL password hash, so they can't log in on the identity service; use the local token helper for them, or register new accounts.
 
 `cmd/devtoken` is a developer CLI with access to the shared secret, not a public login API. Keep the secret out of Git.
 
@@ -158,6 +170,6 @@ $env:MYSQL_TEST_DSN = 'root:root_dev@tcp(127.0.0.1:3306)/?parseTime=true'
 go test -tags=integration ./... -count=1 -v
 ```
 
-These tests exercise every route's role guard, ownership, active accounts, filtering, pagination, responses, reassignment, the full delivery flow, admin overrides, deletion, validation, audit rollback and concurrent duplicate updates.
+These tests run both services together and exercise registration and login, every route's role guard, ownership, filtering, pagination, responses, reassignment, the full delivery flow, admin overrides, deletion, validation, audit rollback and concurrent duplicate updates.
 
 Library references: [Go HTTP routing](https://pkg.go.dev/net/http), [MySQL driver](https://github.com/go-sql-driver/mysql), [JWT parsing](https://pkg.go.dev/github.com/golang-jwt/jwt/v5).

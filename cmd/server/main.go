@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"package-tracker/internal/api"
+	"package-tracker/internal/cors"
 )
 
 func main() {
@@ -24,6 +25,10 @@ func run() error {
 	secret := os.Getenv("JWT_SECRET")
 	if len(secret) < 32 {
 		return errors.New("JWT_SECRET must contain at least 32 characters")
+	}
+	internalKey := os.Getenv("INTERNAL_API_KEY")
+	if len(internalKey) < 16 {
+		return errors.New("INTERNAL_API_KEY must contain at least 16 characters (the same value as the identity service)")
 	}
 	dsn := os.Getenv("MYSQL_DSN")
 	if dsn == "" {
@@ -58,9 +63,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	app := &api.Server{DB: db, JWTSecret: secret, JWTIssuer: env("JWT_ISSUER", "package-tracker")}
+	// users live in the identity service, this service asks it over HTTP
+	users := api.NewIdentityClient(env("IDENTITY_URL", "http://localhost:8081"), internalKey)
+	app := &api.Server{DB: db, JWTSecret: secret, JWTIssuer: env("JWT_ISSUER", "package-tracker"), Users: users}
+	origins := cors.Origins(env("CORS_ALLOWED_ORIGINS", "http://localhost:4200"))
 	server := &http.Server{
-		Addr: env("HTTP_ADDR", ":8080"), Handler: app.Routes(),
+		Addr: env("HTTP_ADDR", ":8080"), Handler: cors.Allow(origins, app.Routes()),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
 	}

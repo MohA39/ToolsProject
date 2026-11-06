@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -142,15 +143,16 @@ func (s *Server) orderDetails(w http.ResponseWriter, r *http.Request) {
 		Order
 		Courier *courierInfo `json:"courier"`
 	}{Order: order}
+	// the courier's name and phone come from the identity service
 	if order.CourierID != nil {
-		var c courierInfo
-		err := s.DB.QueryRowContext(r.Context(), `SELECT id, name, phone FROM users WHERE id = ?`, *order.CourierID).
-			Scan(&c.ID, &c.Name, &c.Phone)
-		if err != nil {
+		person, err := s.Users.User(r.Context(), *order.CourierID)
+		if err != nil && !errors.Is(err, ErrUnknownUser) {
 			writeError(w, err)
 			return
 		}
-		details.Courier = &c
+		if err == nil {
+			details.Courier = &courierInfo{ID: person.ID, Name: person.Name, Phone: person.Phone}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"order": details})
 }

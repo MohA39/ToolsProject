@@ -18,6 +18,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"package-tracker/internal/auth"
+	"package-tracker/internal/identity"
 )
 
 // MYSQL_TEST_DSN must use a test server account that can CREATE/DROP DATABASE.
@@ -77,7 +78,11 @@ func TestIntegration(t *testing.T) {
 		}
 	}
 	const secret = "integration-test-secret-over-32-characters"
-	s := &Server{DB: db, JWTSecret: secret, JWTIssuer: "tracker"}
+	// the orders service asks the identity service about couriers
+	const internalKey = "integration-internal-key"
+	people := httptest.NewServer((&identity.Server{DB: db, JWTSecret: secret, JWTIssuer: "tracker", InternalKey: internalKey}).Routes(nil))
+	t.Cleanup(people.Close)
+	s := &Server{DB: db, JWTSecret: secret, JWTIssuer: "tracker", Users: NewIdentityClient(people.URL, internalKey)}
 	server := httptest.NewServer(s.Routes())
 	t.Cleanup(server.Close)
 	request := func(user int64, method, path, body string) (int, []byte) {
@@ -87,7 +92,13 @@ func TestIntegration(t *testing.T) {
 			return 0, nil
 		}
 		if user > 0 {
-			token, err := auth.NewToken(user, secret, "tracker", time.Hour)
+			// the identity service puts the user's current role in the token
+			var role string
+			if err := db.QueryRow("SELECT role FROM users WHERE id = ?", user).Scan(&role); err != nil {
+				t.Error(err)
+				return 0, nil
+			}
+			token, err := auth.NewToken(user, role, secret, "tracker", time.Hour)
 			if err != nil {
 				t.Error(err)
 				return 0, nil
@@ -138,8 +149,8 @@ func TestIntegration(t *testing.T) {
 			}
 			check(t, otherRole, endpoint.method, endpoint.path, endpoint.body, 403)
 		}
-		check(t, 5, "GET", "/api/courier/orders", "", 401)
-		check(t, 999, "GET", "/api/courier/orders", "", 401)
+		// inactive and unknown users can't get a token: the identity service refuses
+		// their login (see TestIdentityIntegration)
 		if _, err := db.Exec("UPDATE users SET role = 'user' WHERE id = 2"); err != nil {
 			t.Fatal(err)
 		}

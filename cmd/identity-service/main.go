@@ -1,5 +1,5 @@
-// Customer service: registration, login and customer orders (features #1, #2, #4, #5, #6).
-// Set up the same way as cmd/server, see docs/customer-service.md
+// Identity service: registration and login (features #1, #2). It owns the users
+// table and answers the orders service's questions about users. See docs/identity-service.md
 package main
 
 import (
@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"package-tracker/internal/api"
+	"package-tracker/internal/cors"
+	"package-tracker/internal/identity"
 )
 
 func main() {
@@ -28,6 +28,10 @@ func run() error {
 	secret := os.Getenv("JWT_SECRET")
 	if len(secret) < 32 {
 		return errors.New("JWT_SECRET must contain at least 32 characters")
+	}
+	internalKey := os.Getenv("INTERNAL_API_KEY")
+	if len(internalKey) < 16 {
+		return errors.New("INTERNAL_API_KEY must contain at least 16 characters (the same value as the orders service)")
 	}
 	dsn := os.Getenv("MYSQL_DSN")
 	if dsn == "" {
@@ -56,7 +60,7 @@ func run() error {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(3 * time.Minute)
 
-	app := &api.Server{DB: db, JWTSecret: secret, JWTIssuer: env("JWT_ISSUER", "package-tracker")}
+	app := &identity.Server{DB: db, JWTSecret: secret, JWTIssuer: env("JWT_ISSUER", "package-tracker"), InternalKey: internalKey}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	err = db.PingContext(ctx)
 	if err == nil {
@@ -69,8 +73,8 @@ func run() error {
 	}
 
 	server := &http.Server{
-		Addr:              env("CUSTOMER_HTTP_ADDR", ":8081"),
-		Handler:           app.CustomerRoutes(splitList(env("CORS_ALLOWED_ORIGINS", "http://localhost:4200"))),
+		Addr:              env("IDENTITY_HTTP_ADDR", ":8081"),
+		Handler:           app.Routes(cors.Origins(env("CORS_ALLOWED_ORIGINS", "http://localhost:4200"))),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
 	}
@@ -78,7 +82,7 @@ func run() error {
 	defer done()
 	errorsCh := make(chan error, 1)
 	go func() {
-		log.Printf("customer service listening on %s", server.Addr)
+		log.Printf("identity service listening on %s", server.Addr)
 		errorsCh <- server.ListenAndServe()
 	}()
 	select {
@@ -99,15 +103,4 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
-}
-
-// "a, b," -> ["a", "b"]
-func splitList(value string) []string {
-	var out []string
-	for _, part := range strings.Split(value, ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
 }

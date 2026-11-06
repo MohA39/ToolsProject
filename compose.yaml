@@ -17,25 +17,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-  api:
-    build: .
-    environment:
-      MYSQL_DSN: tracker:tracker_dev@tcp(db:3306)/package_tracker?parseTime=true&loc=UTC
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or .env (at least 32 characters)}
-      JWT_ISSUER: package-tracker
-    ports:
-      - "127.0.0.1:8080:8080"
-    depends_on:
-      db:
-        condition: service_healthy
-  customer:
+  identity:
     build:
       context: .
-      dockerfile: Dockerfile.customer
+      dockerfile: Dockerfile.identity
     environment:
       MYSQL_DSN: tracker:tracker_dev@tcp(db:3306)/package_tracker?parseTime=true&loc=UTC
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or .env (at least 32 characters)}
       JWT_ISSUER: package-tracker
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in your shell or .env (at least 16 characters)}
       CORS_ALLOWED_ORIGINS: http://localhost:4200
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -44,5 +34,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  orders:
+    build: .
+    environment:
+      MYSQL_DSN: tracker:tracker_dev@tcp(db:3306)/package_tracker?parseTime=true&loc=UTC
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or .env (at least 32 characters)}
+      JWT_ISSUER: package-tracker
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in your shell or .env (at least 16 characters)}
+      IDENTITY_URL: http://identity:8081
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      identity:
+        condition: service_started
 volumes:
   mysql_data:

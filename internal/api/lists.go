@@ -98,15 +98,33 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request, admin bool) 
 	writeJSON(w, http.StatusOK, map[string]any{"orders": orders, "page": page, "limit": limit, "total": total})
 }
 
+// the couriers come from the identity service, the order counts from this service's orders table
 func (s *Server) listCouriers(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.QueryContext(r.Context(), `SELECT u.id, u.name, u.email, u.phone,
-		(SELECT COUNT(*) FROM orders o WHERE o.courier_id = u.id AND o.status NOT IN ('DELIVERED', 'CANCELLED')) AS active_orders
-		FROM users u WHERE u.role = 'courier' AND u.is_active = TRUE ORDER BY u.id`)
+	people, err := s.Users.ActiveCouriers(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	rows, err := s.DB.QueryContext(r.Context(), `SELECT courier_id, COUNT(*) FROM orders
+		WHERE courier_id IS NOT NULL AND status NOT IN ('DELIVERED', 'CANCELLED') GROUP BY courier_id`)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	defer rows.Close()
+	activeOrders := map[int64]int64{}
+	for rows.Next() {
+		var id, count int64
+		if err := rows.Scan(&id, &count); err != nil {
+			writeError(w, err)
+			return
+		}
+		activeOrders[id] = count
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, err)
+		return
+	}
 	type courier struct {
 		ID           int64  `json:"id"`
 		Name         string `json:"name"`
@@ -115,17 +133,8 @@ func (s *Server) listCouriers(w http.ResponseWriter, r *http.Request) {
 		ActiveOrders int64  `json:"active_orders"`
 	}
 	couriers := []courier{}
-	for rows.Next() {
-		var item courier
-		if err := rows.Scan(&item.ID, &item.Name, &item.Email, &item.Phone, &item.ActiveOrders); err != nil {
-			writeError(w, err)
-			return
-		}
-		couriers = append(couriers, item)
-	}
-	if err := rows.Err(); err != nil {
-		writeError(w, err)
-		return
+	for _, p := range people {
+		couriers = append(couriers, courier{ID: p.ID, Name: p.Name, Email: p.Email, Phone: p.Phone, ActiveOrders: activeOrders[p.ID]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"couriers": couriers})
 }
