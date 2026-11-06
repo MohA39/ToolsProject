@@ -2,6 +2,19 @@
 
 Go and MySQL implementation of Phase 1 features 7–10. Uses `net/http`, `database/sql`, the MySQL driver and `golang-jwt`. Registration, login, merchant order creation and the frontend belong to the other project parts.
 
+## Services in this repository
+
+Two Go services share one MySQL database (`database/schema.sql`) and one JWT secret, so a token from the customer service's login also works on the courier/admin service.
+
+| Service | Code | Port | Features |
+| --- | --- | --- | --- |
+| Customer service (accounts and customer orders) | `cmd/customer-service`; `customer.go`, `accounts.go`, `customer_orders.go` in `internal/api` | 8081 | #1 register, #2 login, #4 create order, #5 my orders, #6 order details and cancel. See [docs/customer-service.md](docs/customer-service.md). |
+| Courier/admin service | `cmd/server`, `internal/api` | 8080 | #7 to #10, described in the rest of this file. |
+
+Both services use the same `internal/api` code for the login check, JSON responses, errors and the order model, and the same `internal/auth` token code: the customer service issues tokens, both check them. Each service is its own program with its own image (`Dockerfile` and `Dockerfile.customer`).
+
+`docker compose up --build -d` starts MySQL and both services. Put `JWT_SECRET` in a `.env` file first (see `.env.example`).
+
 ## Run with Docker
 
 Requires Docker Desktop with its engine running. From this folder in PowerShell:
