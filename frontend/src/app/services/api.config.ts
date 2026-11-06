@@ -1,2 +1,2 @@
-// Change this URL to match the Go backend address and port.
-export const API_URL = 'http://localhost:8080/api';
+// The development proxy routes customer and admin requests to their services.
+export const API_URL = '/api';
