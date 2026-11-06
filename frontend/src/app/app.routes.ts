@@ -1,6 +1,6 @@
 
-
-
+import { UpdateStatusComponent } from './pages/courier/update-status/update-status.component';
+import { AssignedOrdersComponent } from './pages/courier/assigned-orders/assigned-orders.component';
 import { OrderDetailsComponent } from './pages/order-details/order-details.component';
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
@@ -57,6 +57,14 @@ export const routes: Routes = [
   component: OrderDetailsComponent,
   canActivate: [authGuard],
   data: { role: 'user' }
+  },
+{
+  path: 'preview/courier/assigned-orders',
+  component: AssignedOrdersComponent
+  },
+{
+  path: 'preview/courier/update-status/:id',
+  component: UpdateStatusComponent
   },
 { path: '**', redirectTo: 'login' }
 ];
