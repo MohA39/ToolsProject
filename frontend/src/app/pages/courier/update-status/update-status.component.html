@@ -1,0 +1,248 @@
+
+<main class="status-page">
+
+  <!-- Back to courier orders -->
+  <a
+    routerLink="/preview/courier/assigned-orders"
+    class="back-link">
+    ← Back to assigned orders
+  </a>
+
+  <!-- Hero section -->
+  <header class="hero">
+
+    <div class="hero-content">
+      <span class="eyebrow">DELIVERY ADVENTURE ✦</span>
+
+      <h1>Every delivery is a little journey!</h1>
+
+      <p>
+        Keep your package moving, one happy step at a time.
+      </p>
+    </div>
+
+    <img
+      src="assets/mascot.png"
+      alt="Yellow star mascot"
+      class="hero-mascot">
+
+  </header>
+
+  <p class="demo-note">
+    ✦ Preview mode — delivery updates are saved locally
+  </p>
+
+  <!-- Error state -->
+  <section *ngIf="error" class="card error">
+    <h2>Oops! Package not found</h2>
+    <p>{{ error }}</p>
+
+    <a routerLink="/preview/courier/assigned-orders">
+      View assigned orders
+    </a>
+  </section>
+
+  <!-- Loaded order -->
+  <ng-container *ngIf="order as current">
+
+    <!-- Package summary -->
+    <section class="card order-summary">
+
+      <div>
+        <p class="section-label">CURRENT DELIVERY</p>
+
+        <h2>Package #{{ current.id }}</h2>
+
+        <p class="muted">
+          {{ current.packageDetails }}
+        </p>
+      </div>
+
+      <span
+        class="status-badge"
+        [class.delivered]="isDelivered">
+        {{ current.status }}
+      </span>
+
+    </section>
+
+    <!-- Progress timeline -->
+    <section class="card progress-card">
+
+      <div class="section-heading">
+        <div>
+          <p class="section-label">DELIVERY TRACKER</p>
+          <h2>Package journey</h2>
+        </div>
+
+        <span class="sparkle">✦</span>
+      </div>
+
+      <p class="muted">
+        Follow your package through every delivery stage.
+      </p>
+
+      <ol class="timeline">
+
+        <li
+          *ngFor="let step of steps; let i = index"
+          [class.completed]="i < currentStepIndex"
+          [class.current]="i === currentStepIndex">
+
+          <div class="step-marker">
+            {{ i < currentStepIndex ? '✓' : i + 1 }}
+          </div>
+
+          <span class="step-name">{{ step }}</span>
+
+        </li>
+
+      </ol>
+
+      <div class="current-status">
+
+        <span class="section-label">CURRENT STATUS</span>
+
+        <h3>{{ current.status }}</h3>
+
+        <p *ngIf="!isDelivered">
+          Your package is making progress!
+        </p>
+
+        <p *ngIf="isDelivered">
+          Hooray! This delivery is complete! ✨
+        </p>
+
+      </div>
+
+    </section>
+
+    <!-- Package information -->
+    <section class="card">
+
+      <p class="section-label">PACKAGE INFORMATION</p>
+      <h2>Delivery details</h2>
+
+      <div class="info-grid">
+
+        <div class="info-item">
+          <span class="info-icon">📍</span>
+
+          <div>
+            <span class="info-label">Pickup location</span>
+            <strong>{{ current.pickupLocation }}</strong>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <span class="info-icon">🏠</span>
+
+          <div>
+            <span class="info-label">Drop-off location</span>
+            <strong>{{ current.dropoffLocation }}</strong>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <span class="info-icon">📦</span>
+
+          <div>
+            <span class="info-label">Package details</span>
+            <strong>{{ current.packageDetails }}</strong>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <span class="info-icon">🕒</span>
+
+          <div>
+            <span class="info-label">Scheduled delivery</span>
+
+            <strong>
+              {{ current.deliveryTime | date:'d MMM y, h:mm a' }}
+            </strong>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Update status -->
+    <section class="card update-card">
+
+      <div class="update-heading">
+        <p class="section-label">YOUR NEXT STEP</p>
+        <h2>Ready for the next stop?</h2>
+      </div>
+
+      <!-- Cannot update before accepting -->
+      <div
+        *ngIf="current.assignmentStatus !== 'Accepted'"
+        class="notice">
+
+        <p>
+          This assignment must be accepted before you can
+          update its delivery status.
+        </p>
+
+        <a routerLink="/preview/courier/assigned-orders">
+          Return to assigned orders
+        </a>
+
+      </div>
+
+      <!-- Update the accepted order -->
+      <ng-container
+        *ngIf="current.assignmentStatus === 'Accepted'">
+
+        <div *ngIf="canUpdate" class="next-step">
+
+          <div>
+            <span class="info-label">Next delivery status</span>
+
+            <h3>{{ nextStatus }}</h3>
+
+            <p class="muted">
+              Confirm when you've completed this delivery step.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="update-btn"
+            (click)="updateStatus()">
+
+            Mark as {{ nextStatus }} →
+
+          </button>
+
+        </div>
+
+        <!-- Completed delivery -->
+        <div *ngIf="isDelivered" class="success-state">
+
+          <span class="success-icon">★</span>
+
+          <h3>Delivery completed!</h3>
+
+          <p>
+            Amazing work! This package has reached its destination.
+          </p>
+
+        </div>
+
+      </ng-container>
+
+      <p
+        *ngIf="message"
+        class="feedback"
+        role="status">
+        {{ message }}
+      </p>
+
+    </section>
+
+  </ng-container>
+
+</main>
