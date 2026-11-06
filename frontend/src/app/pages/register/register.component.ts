@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -36,8 +37,9 @@ import { AuthService, RegisterData } from '../../services/auth.service';
         <div class="field">
           <label for="password">Password</label>
           <input id="password" name="password" type="password"
-                 [(ngModel)]="form.password" required minlength="6"
+                 [(ngModel)]="form.password" required minlength="8" maxlength="72"
                  autocomplete="new-password">
+          <small>Use 8–72 characters, including a letter and a number.</small>
         </div>
 
         <p class="error" *ngIf="error">{{ error }}</p>
@@ -52,6 +54,7 @@ import { AuthService, RegisterData } from '../../services/auth.service';
   `
 })
 export class RegisterComponent {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   form: RegisterData = { name: '', email: '', phone: '', password: '' };
   error = '';
   loading = false;
@@ -64,10 +67,12 @@ export class RegisterComponent {
     this.loading = true;
     this.error = '';
 
-    this.auth.register(this.form).subscribe({
+    this.auth.register(this.form).pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: () => this.router.navigate(['/login']),
       error: err => {
-        this.error = err.error?.message || 'Could not create the account. Please try again.';
+        this.error = err.error?.error || err.error?.message || 'Could not create the account. Please try again.';
         this.loading = false;
       }
     });

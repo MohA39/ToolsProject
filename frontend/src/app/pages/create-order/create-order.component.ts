@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -47,6 +48,7 @@ import { CreateOrderData, OrderService } from '../../services/order.service';
   `
 })
 export class CreateOrderComponent {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   order: CreateOrderData = {
     pickupLocation: '',
     dropoffLocation: '',
@@ -71,10 +73,12 @@ export class CreateOrderComponent {
     this.loading = true;
     this.error = '';
 
-    this.orders.create(this.order).subscribe({
+    this.orders.create(this.order).pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: () => this.router.navigate(['/my-orders']),
       error: err => {
-        this.error = err.error?.message || 'Could not create the order. Please try again.';
+        this.error = err.error?.error || err.error?.message || 'Could not create the order. Please try again.';
         this.loading = false;
       }
     });

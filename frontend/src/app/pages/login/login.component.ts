@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -38,6 +39,7 @@ import { AuthService, LoginData } from '../../services/auth.service';
   `
 })
 export class LoginComponent {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   form: LoginData = { email: '', password: '' };
   error = '';
   loading = false;
@@ -50,7 +52,9 @@ export class LoginComponent {
     this.loading = true;
     this.error = '';
 
-    this.auth.login(this.form).subscribe({
+    this.auth.login(this.form).pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: response => {
         if (response.user.role === 'admin') {
           this.router.navigate(['/admin/orders']);
@@ -62,7 +66,7 @@ export class LoginComponent {
         }
       },
       error: err => {
-        this.error = err.error?.message || 'Wrong email or password.';
+        this.error = err.error?.error || err.error?.message || 'Wrong email or password.';
         this.loading = false;
       }
     });

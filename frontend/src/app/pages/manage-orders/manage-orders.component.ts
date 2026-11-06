@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Order, OrderService, STATUSES } from '../../services/order.service';
@@ -66,6 +67,7 @@ import { Order, OrderService, STATUSES } from '../../services/order.service';
   `
 })
 export class ManageOrdersComponent implements OnInit {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   orders: Order[] = [];
   statuses = STATUSES;
   loading = false;
@@ -83,7 +85,9 @@ export class ManageOrdersComponent implements OnInit {
     this.loading = true;
     this.error = '';
 
-    this.orderService.getAll().subscribe({
+    this.orderService.getAll().pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: data => {
         this.orders = data;
         this.loading = false;
@@ -100,7 +104,9 @@ export class ManageOrdersComponent implements OnInit {
     this.error = '';
     this.message = '';
 
-    this.orderService.updateStatus(order.id, status).subscribe({
+    this.orderService.updateStatus(order.id, status).pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: () => {
         order.status = status;
         this.message = `Order #${order.id} status updated.`;
@@ -119,7 +125,9 @@ export class ManageOrdersComponent implements OnInit {
     this.error = '';
     this.message = '';
 
-    this.orderService.delete(order.id).subscribe({
+    this.orderService.delete(order.id).pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: () => {
         this.orders = this.orders.filter(item => item.id !== order.id);
         this.deletingId = null;
