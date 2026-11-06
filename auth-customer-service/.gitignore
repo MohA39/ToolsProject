@@ -1,6 +1,0 @@
-.env
-/bin/
-/server
-*.exe
-*.test
-.DS_Store
