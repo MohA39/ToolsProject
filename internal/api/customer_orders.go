@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -16,7 +17,7 @@ type orderRequest struct {
 	DeliveryTime    string `json:"delivery_time"`
 }
 
-// trims the input and returns the delivery time in UTC, or the first problem
+// trims the input and returns the delivery time, or the first problem
 func (req *orderRequest) clean(now time.Time) (time.Time, error) {
 	req.PickupLocation = strings.TrimSpace(req.PickupLocation)
 	req.DropoffLocation = strings.TrimSpace(req.DropoffLocation)
@@ -142,15 +143,16 @@ func (s *Server) orderDetails(w http.ResponseWriter, r *http.Request) {
 		Order
 		Courier *courierInfo `json:"courier"`
 	}{Order: order}
+	// the courier's name and phone come from the identity service
 	if order.CourierID != nil {
-		var c courierInfo
-		err := s.DB.QueryRowContext(r.Context(), `SELECT id, name, phone FROM users WHERE id = ?`, *order.CourierID).
-			Scan(&c.ID, &c.Name, &c.Phone)
-		if err != nil {
+		person, err := s.Users.User(r.Context(), *order.CourierID)
+		if err != nil && !errors.Is(err, ErrUnknownUser) {
 			writeError(w, err)
 			return
 		}
-		details.Courier = &c
+		if err == nil {
+			details.Courier = &courierInfo{ID: person.ID, Name: person.Name, Phone: person.Phone}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"order": details})
 }
@@ -168,8 +170,8 @@ func canView(user User, order Order) bool {
 	return false
 }
 
-// POST /api/orders/{id}/cancel (#6). changeOrder locks the order row, so a
-// courier can't pick it up at the same moment
+// POST /api/orders/{id}/cancel. changeOrder locks the order row, so a
+// courier cannot pick it up at the same moment
 func (s *Server) cancelOrder(w http.ResponseWriter, r *http.Request) {
 	s.changeOrder(w, r, func(tx *sql.Tx, order *Order) error {
 		user := currentUser(r)

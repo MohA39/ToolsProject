@@ -142,15 +142,15 @@ func (s *Server) assignOrder(w http.ResponseWriter, r *http.Request) {
 		if order.CourierID != nil && *order.CourierID == body.CourierID {
 			return conflict("order is already assigned to this courier")
 		}
-		var id int64
-		err := tx.QueryRowContext(r.Context(), `SELECT id FROM users WHERE id = ? AND role = 'courier' AND is_active = TRUE FOR SHARE`, body.CourierID).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
+		// the identity service owns the users, so ask it whether this is an active courier
+		courier, err := s.Users.User(r.Context(), body.CourierID)
+		if errors.Is(err, ErrUnknownUser) || (err == nil && (courier.Role != "courier" || !courier.Active)) {
 			return badRequest("courier must be an active courier account")
 		}
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(r.Context(), `UPDATE orders SET courier_id = ?, assignment_status = 'PENDING', updated_at = UTC_TIMESTAMP(6) WHERE id = ?`, id, order.ID)
+		_, err = tx.ExecContext(r.Context(), `UPDATE orders SET courier_id = ?, assignment_status = 'PENDING', updated_at = UTC_TIMESTAMP(6) WHERE id = ?`, courier.ID, order.ID)
 		return err
 	})
 }

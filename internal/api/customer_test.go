@@ -11,43 +11,11 @@ import (
 	"package-tracker/internal/auth"
 )
 
+const unitSecret = "unit-test-secret-at-least-32-characters"
+
 func isBadRequest(err error) bool {
 	var re requestError
 	return errors.As(err, &re) && re.status == http.StatusBadRequest
-}
-
-func TestRegistrationRules(t *testing.T) {
-	valid := func() registerRequest {
-		return registerRequest{Name: "Sara Ahmed", Email: " Sara@Example.com ", Phone: "010 1234-5678", Password: "Passw0rd123"}
-	}
-	req := valid()
-	if err := req.clean(); err != nil {
-		t.Fatalf("valid input rejected: %v", err)
-	}
-	if req.Email != "sara@example.com" || req.Phone != "01012345678" || req.Role != "user" {
-		t.Errorf("input not cleaned: %+v", req)
-	}
-	for name, change := range map[string]func(*registerRequest){
-		"short name":       func(r *registerRequest) { r.Name = "S" },
-		"bad email":        func(r *registerRequest) { r.Email = "sara.example.com" },
-		"bad phone":        func(r *registerRequest) { r.Phone = "12ab" },
-		"admin role":       func(r *registerRequest) { r.Role = "admin" },
-		"short password":   func(r *registerRequest) { r.Password = "Ab1" },
-		"no number":        func(r *registerRequest) { r.Password = "Password" },
-		"no letter":        func(r *registerRequest) { r.Password = "12345678" },
-		"73-byte password": func(r *registerRequest) { r.Password = strings.Repeat("a", 72) + "1" },
-	} {
-		req := valid()
-		change(&req)
-		if err := req.clean(); !isBadRequest(err) {
-			t.Errorf("%s: err = %v, want a 400", name, err)
-		}
-	}
-	courier := valid()
-	courier.Role = "Courier"
-	if err := courier.clean(); err != nil || courier.Role != "courier" {
-		t.Errorf("courier sign-up: role %q, err %v", courier.Role, err)
-	}
 }
 
 func TestOrderRules(t *testing.T) {
@@ -107,10 +75,9 @@ func TestCanView(t *testing.T) {
 }
 
 // there is no database here, so all of these must be refused before getting that far
-func TestCustomerRoutesNeedALogin(t *testing.T) {
-	s := &Server{JWTSecret: "unit-test-secret-at-least-32-characters", JWTIssuer: "tracker"}
-	routes := s.CustomerRoutes([]string{"http://localhost:4200"})
-	otherSecret, err := auth.NewToken(4, "a-completely-different-secret-of-32-chars", "tracker", time.Hour)
+func TestCustomerEndpointsNeedALogin(t *testing.T) {
+	routes := (&Server{JWTSecret: unitSecret, JWTIssuer: "tracker"}).Routes()
+	otherSecret, err := auth.NewToken(4, "user", "a-completely-different-secret-of-32-chars", "tracker", time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,42 +98,29 @@ func TestCustomerRoutesNeedALogin(t *testing.T) {
 	}
 }
 
-func TestBadInputIsRejectedBeforeTheDatabase(t *testing.T) {
-	s := &Server{JWTSecret: "unit-test-secret-at-least-32-characters", JWTIssuer: "tracker"}
-	routes := s.CustomerRoutes(nil)
-	for _, tt := range []struct{ path, body string }{
-		{"/api/auth/register", `{"name":"Sara","is_admin":true}`},
-		{"/api/auth/register", `{"name":"S","email":"s@example.com","phone":"01012345678","password":"Passw0rd123"}`},
-		{"/api/auth/register", `{`},
-		{"/api/auth/login", `{"email":"","password":""}`},
-		{"/api/auth/login", `{"email":"a@b.co"}`},
+// the role is read from the token, so these are decided without a database
+func TestCustomerEndpointsCheckTheRoleFromTheToken(t *testing.T) {
+	routes := (&Server{JWTSecret: unitSecret, JWTIssuer: "tracker"}).Routes()
+	courier, _ := auth.NewToken(2, "courier", unitSecret, "tracker", time.Hour)
+	customer, _ := auth.NewToken(4, "user", unitSecret, "tracker", time.Hour)
+	for _, tt := range []struct {
+		token, method, path, body string
+		want                      int
+	}{
+		{courier, "POST", "/api/orders", `{}`, 403},
+		{courier, "GET", "/api/orders/my-orders", "", 403},
+		{customer, "GET", "/api/courier/orders", "", 403},
+		{customer, "GET", "/api/admin/orders", "", 403},
+		{customer, "POST", "/api/orders", `{"pickup_location":"ab"}`, 400},
+		{customer, "POST", "/api/orders", `{"user_id":99}`, 400},
+		{customer, "GET", "/api/orders/abc", "", 400},
 	} {
+		r := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+		r.Header.Set("Authorization", "Bearer "+tt.token)
 		w := httptest.NewRecorder()
-		routes.ServeHTTP(w, httptest.NewRequest("POST", tt.path, strings.NewReader(tt.body)))
-		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error"`) {
-			t.Errorf("%s %s: got %d %s, want 400", tt.path, tt.body, w.Code, w.Body)
+		routes.ServeHTTP(w, r)
+		if w.Code != tt.want {
+			t.Errorf("%s %s %s: got %d %s, want %d", tt.method, tt.path, tt.body, w.Code, w.Body, tt.want)
 		}
-	}
-}
-
-func TestCORS(t *testing.T) {
-	h := CORS([]string{"http://localhost:4200"}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusTeapot)
-	}))
-	preflight := httptest.NewRequest("OPTIONS", "/api/orders", nil)
-	preflight.Header.Set("Origin", "http://localhost:4200")
-	preflight.Header.Set("Access-Control-Request-Method", "POST")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, preflight)
-	if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:4200" ||
-		!strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
-		t.Errorf("preflight: %d %v", w.Code, w.Header())
-	}
-	other := httptest.NewRequest("GET", "/api/orders/my-orders", nil)
-	other.Header.Set("Origin", "https://someone-else.example")
-	w = httptest.NewRecorder()
-	h.ServeHTTP(w, other)
-	if w.Code != http.StatusTeapot || w.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Errorf("unknown origin: %d %v", w.Code, w.Header())
 	}
 }

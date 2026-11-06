@@ -19,6 +19,7 @@ type Server struct {
 	DB        *sql.DB
 	JWTSecret string
 	JWTIssuer string
+	Users     UserDirectory // the identity service, see users.go
 }
 
 type contextKey int
@@ -32,8 +33,15 @@ func currentUser(r *http.Request) User {
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
+	customer := func(h http.HandlerFunc) http.Handler { return s.authenticate(RequireRole("user")(h)) }
 	courier := func(h http.HandlerFunc) http.Handler { return s.authenticate(RequireRole("courier")(h)) }
 	admin := func(h http.HandlerFunc) http.Handler { return s.authenticate(RequireRole("admin")(h)) }
+	mux.Handle("POST /api/orders", customer(s.createOrder))
+	mux.Handle("GET /api/orders/my-orders", customer(s.myOrders))
+	mux.Handle("POST /api/orders/{id}/cancel", customer(s.cancelOrder))
+	// any logged in user, orderDetails checks who can see the order
+	mux.Handle("GET /api/orders/{id}", s.authenticate(http.HandlerFunc(s.orderDetails)))
+	mux.HandleFunc("GET /health", s.health)
 	mux.Handle("GET /api/courier/orders", courier(s.courierOrders))
 	mux.Handle("PATCH /api/courier/orders/{id}/response", courier(s.respondToOrder))
 	mux.Handle("PATCH /api/courier/orders/{id}/status", courier(s.courierStatus))
@@ -56,21 +64,14 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			unauthorized(w)
 			return
 		}
-		id, err := auth.UserID(parts[1], s.JWTSecret, s.JWTIssuer)
+		// the identity service put the user id and role in the token,
+		// so this service doesn't read the users table
+		claims, err := auth.Parse(parts[1], s.JWTSecret, s.JWTIssuer)
 		if err != nil {
 			unauthorized(w)
 			return
 		}
-		var user User
-		err = s.DB.QueryRowContext(r.Context(), `SELECT id, role FROM users WHERE id = ? AND is_active = TRUE`, id).Scan(&user.ID, &user.Role)
-		if errors.Is(err, sql.ErrNoRows) {
-			unauthorized(w)
-			return
-		}
-		if err != nil {
-			writeError(w, err)
-			return
-		}
+		user := User{ID: claims.UserID, Role: claims.Role}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, user)))
 	})
 }
@@ -94,7 +95,7 @@ func RequireRole(role string) func(http.Handler) http.Handler {
 
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", "Bearer")
-	writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "a valid token for an active user is required"})
+	writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "a valid token is required"})
 }
 
 type requestError struct {
@@ -114,6 +115,9 @@ func writeError(w http.ResponseWriter, err error) {
 		writeJSON(w, requestErr.status, map[string]string{"error": requestErr.message})
 	case errors.Is(err, sql.ErrNoRows):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "order not found"})
+	case errors.Is(err, errIdentityUnavailable):
+		log.Printf("request failed: %v", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "identity service unavailable"})
 	default:
 		log.Printf("request failed: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
@@ -147,4 +151,12 @@ func orderID(r *http.Request) (int64, error) {
 		return 0, badRequest("order ID must be a positive integer")
 	}
 	return id, nil
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if err := s.DB.PingContext(r.Context()); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database is not reachable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
