@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Order, OrderService } from '../../services/order.service';
@@ -37,6 +38,7 @@ import { Order, OrderService } from '../../services/order.service';
   `
 })
 export class MyOrdersComponent implements OnInit {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   orders: Order[] = [];
   loading = false;
   error = '';
@@ -51,7 +53,9 @@ export class MyOrdersComponent implements OnInit {
     this.loading = true;
     this.error = '';
 
-    this.orderService.getMyOrders().subscribe({
+    this.orderService.getMyOrders().pipe(
+      finalize(() => this.changeDetector.markForCheck())
+    ).subscribe({
       next: data => {
         this.orders = data;
         this.loading = false;

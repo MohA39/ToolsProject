@@ -1,102 +1,53 @@
-# Frontend integration notes
+# Frontend integration
 
-This Angular frontend contains the five assigned pages:
-- User Registration (#1)
-- User Login (#2)
-- Create Order (#3)
-- My Orders (#5)
-- Manage Orders (#9)
+The Angular app uses the Go customer service on port 8081 for registration,
+login, and customer orders, and the courier/admin service on port 8080 for
+admin orders. Both services use the same database, JWT secret, and issuer.
 
-## Before running
+## Run locally
 
-1. Install dependencies with `npm install`.
-2. Set the Go backend URL in `src/app/services/api.config.ts`.
-3. Start the backend and Angular app.
+1. Configure `.env` in the repository root using `.env.example`.
+2. Start MySQL and both Go services. See the root README and
+   `docs/customer-service.md`. Docker users can run `docker compose up --build -d`.
+3. In this folder, run `npm ci`, then `npm start` using Node
+   `^22.22.3`, `^24.15.0`, or `>=26.0.0`.
+4. Open `http://localhost:4200` and register an account, then log in.
 
-The current API base URL is `http://localhost:8080/api`. This is a configuration assumption, not a value stated in the project specification.
+For native Go processes, load the `.env` values into the process environment;
+the executables do not read the file themselves. On this machine, the project
+MySQL instance runs on `127.0.0.1:13306`, with its files in `.tools/mysql-data`.
+The ignored root `.env` contains the matching connection settings.
 
-## Expected API contract
+## API routing
 
-The frontend currently expects these REST endpoints. Coordinate these paths and JSON shapes with the backend teammates before integration.
+`src/app/services/api.config.ts` uses the relative `/api` base URL.
+`proxy.conf.json`, configured in `angular.json`, routes `/api/admin/**` and
+`/api/courier/**` to port 8080 and other `/api/**` requests to port 8081.
+Restart `npm start` after changing the proxy. This keeps browser requests on
+the frontend origin. Production hosting must provide equivalent `/api` routing.
 
 | Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/auth/register` | Register a user |
-| POST | `/auth/login` | Login |
-| POST | `/orders` | Create an order |
-| GET | `/orders/my` | Get the logged-in user's orders |
-| GET | `/orders` | Admin: get all orders |
-| PUT | `/orders/:id/status` | Admin: update order status |
-| DELETE | `/orders/:id` | Admin: delete an order |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Register |
+| POST | `/api/auth/login` | Log in |
+| POST | `/api/orders` | Create order |
+| GET | `/api/orders/my-orders` | Customer orders |
+| GET | `/api/admin/orders` | Admin orders |
+| PATCH | `/api/admin/orders/:id/status` | Admin status update |
+| DELETE | `/api/admin/orders/:id` | Admin deletion |
 
-### Registration request
+The order service converts the form's camelCase fields to the API's snake_case
+fields, converts local delivery times to ISO timestamps with a timezone, unwraps
+`{ order }` and paginated `{ orders, page, limit, total }` responses, and maps
+API status codes to display labels. Lists load all pages. Assignment is a
+separate backend field, so `Assigned` is not a delivery-status option.
 
-```json
-{
-  "name": "Example User",
-  "email": "user@example.com",
-  "phone": "01000000000",
-  "password": "password"
-}
-```
+The API reports validation failures in an `error` field, which forms display.
+Registration requires a password of 8–72 bytes with a letter and a number.
+Seeded accounts have no passwords; register a new user or configure the optional
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting the customer service for an
+admin login. Avoid `admin@example.com`, which is already a seeded account.
 
-### Login request and response
-
-```json
-{
-  "email": "user@example.com",
-  "password": "password"
-}
-```
-
-Expected response:
-
-```json
-{
-  "token": "JWT_TOKEN",
-  "user": {
-    "id": 1,
-    "name": "Example User",
-    "email": "user@example.com",
-    "role": "user"
-  }
-}
-```
-
-The role must be `user`, `admin`, or `courier` so the frontend can choose the correct navigation.
-
-### Create order request
-
-```json
-{
-  "pickupLocation": "Pickup address",
-  "dropoffLocation": "Drop-off address",
-  "packageDetails": "Package description",
-  "deliveryTime": "2026-11-07T12:30"
-}
-```
-
-### Order response
-
-```json
-{
-  "id": 1,
-  "pickupLocation": "Pickup address",
-  "dropoffLocation": "Drop-off address",
-  "packageDetails": "Package description",
-  "deliveryTime": "2026-11-07T12:30",
-  "status": "Pending"
-}
-```
-
-The list endpoints should return arrays of these order objects.
-
-## Integration notes
-
-- The HTTP interceptor sends `Authorization: Bearer <token>` when a token exists.
-- The frontend stores the JWT and basic user information after login. It does not store passwords or mock accounts.
-- The backend must enforce authentication and authorization. Frontend route guards are only navigation protection, not security.
-- The backend should return useful error responses, preferably with a JSON `message` field.
-- Confirm the exact field names, endpoint paths, status values, token format, and response shapes with the backend team. If the Go API uses snake_case or different routes, update the service layer rather than changing every page.
-- CORS must allow the Angular development origin.
-- The courier redirect is intentionally not implemented here because courier pages belong to the other frontend teammate.
+JWTs are stored in local storage and attached by the HTTP interceptor. The
+backend enforces authorization; route guards only control navigation. Courier
+pages are not implemented in this frontend.
