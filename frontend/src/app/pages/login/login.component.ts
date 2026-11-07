@@ -59,8 +59,7 @@ export class LoginComponent {
         if (response.user.role === 'admin') {
           this.router.navigate(['/admin/orders']);
         } else if (response.user.role === 'courier') {
-          // Courier pages are handled by the other frontend teammate.
-          this.router.navigate(['/login']);
+          this.router.navigate(['/courier/assigned-orders']);
         } else {
           this.router.navigate(['/my-orders']);
         }

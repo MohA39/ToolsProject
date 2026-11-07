@@ -1,14 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { Order, OrderService, AssignmentStatus } from '../../../services/order.service';
 
-import {
-  CourierDemoService,
-  CourierOrder,
-  AssignmentStatus
-} from '../../../services/courier-demo.service';
-
-type OrderFilter = 'All' | AssignmentStatus;
+type OrderFilter = 'All' | Extract<AssignmentStatus, 'Awaiting response' | 'Accepted'>;
 
 @Component({
   selector: 'app-assigned-orders',
@@ -17,31 +12,44 @@ type OrderFilter = 'All' | AssignmentStatus;
   templateUrl: './assigned-orders.component.html',
   styleUrl: './assigned-orders.component.css'
 })
-export class AssignedOrdersComponent {
+export class AssignedOrdersComponent implements OnInit {
+  private readonly orderService = inject(OrderService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  private readonly courierService = inject(CourierDemoService);
-
-  orders: CourierOrder[] = this.courierService.getAssignedOrders();
-
+  orders: Order[] = [];
   activeFilter: OrderFilter = 'All';
+  readonly filters: OrderFilter[] = ['All', 'Awaiting response', 'Accepted'];
 
-  readonly filters: OrderFilter[] = [
-    'All',
-    'Awaiting response',
-    'Accepted',
-    'Declined'
-  ];
-
+  loading = false;
+  error = '';
   message = '';
+  busyOrderId: number | null = null;
 
-  get visibleOrders(): CourierOrder[] {
-    if (this.activeFilter === 'All') {
-      return this.orders;
-    }
+  ngOnInit(): void {
+    this.loadOrders();
+  }
 
-    return this.orders.filter(
-      order => order.assignmentStatus === this.activeFilter
-    );
+  loadOrders(): void {
+    this.loading = true;
+    this.error = '';
+
+    this.orderService.getCourierOrders().subscribe({
+      next: (orders) => {
+        this.orders = orders;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.error = err.error?.error || 'Unable to load assigned orders.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  get visibleOrders(): Order[] {
+    if (this.activeFilter === 'All') return this.orders;
+    return this.orders.filter(order => order.assignmentStatus === this.activeFilter);
   }
 
   get totalOrders(): number {
@@ -49,21 +57,15 @@ export class AssignedOrdersComponent {
   }
 
   get pendingCount(): number {
-    return this.orders.filter(
-      order => order.assignmentStatus === 'Awaiting response'
-    ).length;
+    return this.orders.filter(order => order.assignmentStatus === 'Awaiting response').length;
   }
 
   get acceptedCount(): number {
-    return this.orders.filter(
-      order => order.assignmentStatus === 'Accepted'
-    ).length;
+    return this.orders.filter(order => order.assignmentStatus === 'Accepted').length;
   }
 
-  get declinedCount(): number {
-    return this.orders.filter(
-      order => order.assignmentStatus === 'Declined'
-    ).length;
+  get deliveredCount(): number {
+    return this.orders.filter(order => order.status === 'Delivered').length;
   }
 
   setFilter(filter: OrderFilter): void {
@@ -71,41 +73,36 @@ export class AssignedOrdersComponent {
     this.message = '';
   }
 
-  acceptOrder(order: CourierOrder): void {
-    if (order.assignmentStatus !== 'Awaiting response') {
-      return;
-    }
-
-    this.orders = this.courierService.respondToOrder(
-      order.id,
-      'Accepted'
-    );
-
-    this.message = `Order #${order.id} accepted successfully!`;
+  acceptOrder(order: Order): void {
+    this.respond(order, 'accept');
   }
 
-  declineOrder(order: CourierOrder): void {
-    if (order.assignmentStatus !== 'Awaiting response') {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Are you sure you want to decline order #${order.id}?`
-    );
-
-    if (!confirmed) return;
-
-    this.orders = this.courierService.respondToOrder(
-      order.id,
-      'Declined'
-    );
-
-    this.message = `Order #${order.id} declined.`;
+  declineOrder(order: Order): void {
+    if (!window.confirm(`Are you sure you want to decline order #${order.id}?`)) return;
+    this.respond(order, 'decline');
   }
 
-  resetOrders(): void {
-    this.orders = this.courierService.resetDemo();
-    this.activeFilter = 'All';
-    this.message = 'Demo orders have been reset.';
+  private respond(order: Order, decision: 'accept' | 'decline'): void {
+    if (order.assignmentStatus !== 'Awaiting response' || this.busyOrderId !== null) return;
+
+    this.busyOrderId = order.id;
+    this.error = '';
+    this.message = '';
+
+    this.orderService.respondToAssignment(order.id, decision).subscribe({
+      next: () => {
+        this.busyOrderId = null;
+        this.message = decision === 'accept'
+          ? `Order #${order.id} accepted successfully!`
+          : `Order #${order.id} declined and returned to the unassigned queue.`;
+
+        this.loadOrders();
+      },
+      error: (err) => {
+        this.busyOrderId = null;
+        this.error = err.error?.error || `Unable to ${decision} this order.`;
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

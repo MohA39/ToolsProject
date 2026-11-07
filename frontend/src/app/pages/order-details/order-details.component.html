@@ -1,119 +1,107 @@
-
 <main class="order-page">
 
-  <!-- Back button and preview label -->
+  <!-- Back navigation -->
   <div class="top-row">
-
-    <a
-      class="back-link"
-      [routerLink]="isDemo ? '/preview/order-details/1001' : '/my-orders'">
-      ← {{ isDemo ? 'Sample orders' : 'Back to my orders' }}
+    <a class="back-link" routerLink="/my-orders">
+      ← Back to my orders
     </a>
-
-    <span *ngIf="isDemo" class="demo-tag">
-      ✦ Preview mode · sample data
-    </span>
-
   </div>
 
-  <!-- Main hero section -->
+  <!-- Hero section -->
   <header class="hero">
 
     <div class="hero-copy">
-      <span class="eyebrow">YOUR PACKAGE JOURNEY ✨</span>
-
+      <span class="eyebrow"> YOUR PACKAGE JOURNEY</span>
       <h1>Where's my little package?</h1>
-
-      <p>
-        Every stop, every update — all in one happy place.
-      </p>
+      <p> Every stop, every update — all in one happy place. </p>
     </div>
 
-    <img
-      src="assets/star.png"
-      alt="Smiling yellow star mascot"
-      class="hero-mascot">
+    <img src="assets/star.png" alt="Smiling yellow star mascot" class="hero-mascot">
 
   </header>
 
-  <!-- Sample order navigation -->
-  <nav
-    *ngIf="isDemo"
-    class="sample-nav"
-    aria-label="Sample orders">
+  <!-- Loading state -->
+  <div *ngIf="loading" class="state-message loading-state">
 
-    <span>Try a sample:</span>
+    <div class="loading-spinner"></div>
+    <h3>Finding your package...</h3>
+    <p> Just a little moment while we get your delivery details! </p>
 
-    <a
-      *ngFor="let id of sampleIds"
-      [routerLink]="['/preview/order-details', id]"
-      [class.selected]="order?.id === id">
-      #{{ id }}
-    </a>
+  </div>
 
-  </nav>
+  <!-- Error message -->
+  <div *ngIf="error" class="state-message error-state" role="alert">
 
-  <!-- Loading and error messages -->
-  <p *ngIf="loading" class="state-message">
-    Loading your order...
-  </p>
+    <span class="error-icon">!</span>
+    <h3>Oops! Something went wrong.</h3>
+    <p>{{ error }}</p>
 
-  <p *ngIf="error" class="state-message error">
-    {{ error }}
-  </p>
+    <a routerLink="/my-orders" class="return-btn"> Back to My Orders </a>
 
-  <!-- Order information -->
+  </div>
+
+  <!-- Order content -->
   <ng-container *ngIf="order as current">
 
-    <!-- Order summary -->
-    <section class="order-summary card">
+    <!-- Order Summary -->
+    <section class="card order-summary">
 
       <div>
-        <p class="section-label">ORDER DETAILS</p>
-
+        <p class="section-label"> ORDER DETAILS </p>
         <h2>Package #{{ current.id }}</h2>
-
-        <p class="muted">
-          Here's the latest on your delivery.
-        </p>
+        <p class="muted"> Here's the latest on your delivery.</p>
       </div>
 
       <span
         class="order-badge"
         [class.delivered]="current.status === 'Delivered'"
-        [class.cancelled]="current.status === 'Cancelled'">
-
+        [class.cancelled]="current.status === 'Cancelled'"
+        [class.transit]="current.status === 'In Transit'">
         {{ current.status }}
-
       </span>
 
     </section>
 
-    <!-- Tracking progress -->
-    <section class="tracking card">
+    <!-- Delivery Progress -->
+    <section class="card tracking-card">
 
       <div class="section-heading">
+
         <div>
-          <p class="section-label">FOLLOW THE JOURNEY</p>
+          <p class="section-label"> FOLLOW THE JOURNEY </p>
           <h2>Delivery progress</h2>
         </div>
 
-        <span class="tracking-sparkle">✦</span>
       </div>
 
-      <p *ngIf="isCancelled" class="cancelled-note">
-        This package has been cancelled.
-      </p>
+      <!-- Cancelled order -->
+      <div *ngIf="isCancelled" class="cancelled-note">
 
+        <span class="cancelled-icon"> x </span>
+
+        <div>
+          <strong>Order cancelled</strong>
+          <p> This package's delivery journey has been cancelled.</p>
+        </div>
+
+      </div>
+
+      <!-- Tracking timeline -->
       <ol *ngIf="!isCancelled" class="steps">
 
         <li
-          *ngFor="let step of steps; let index = index"
-          [class.complete]="index < currentStepIndex"
-          [class.active]="index === currentStepIndex">
+          *ngFor="let step of steps; let i = index"
+          [class.complete]="i < currentStepIndex"
+          [class.active]="i === currentStepIndex">
 
           <span class="step-dot">
-            {{ index < currentStepIndex ? '✓' : (index + 1) }}
+
+            {{
+              i < currentStepIndex
+                ? '✓'
+                : i + 1
+            }}
+
           </span>
 
           <span class="step-label">
@@ -124,141 +112,152 @@
 
       </ol>
 
+      <!-- Tracking caption -->
       <p *ngIf="!isCancelled" class="tracking-caption">
 
         {{
           current.status === 'Delivered'
-          ? 'Hooray! Your package has arrived! ✨'
-          : 'Your package is on its way, one step at a time.'
+            ? 'Hooray! Your package has arrived!'
+            : 'Your package is on its way, one step at a time.'
         }}
 
       </p>
 
     </section>
 
-    <!-- Locations and package information -->
+    <!-- Delivery Information -->
     <div class="info-grid">
 
-      <!-- Pickup and drop-off -->
-      <section class="info-card card">
+      <!-- Pickup and Drop-off -->
+      <section class="card info-card">
 
-        <p class="section-label">FROM HERE TO THERE</p>
-
+        <p class="section-label"> FROM HERE TO THERE </p>
         <h2>Delivery route</h2>
 
+        <!-- Pickup -->
         <div class="location-row">
 
-          <span class="location-icon pickup">↗</span>
+          <span class="location-icon pickup"> ↗ </span>
 
           <div>
-            <span class="info-label">Pickup location</span>
-            <strong>{{ current.pickupLocation }}</strong>
+            <span class="info-label"> Pickup location </span>
+            <strong> {{ current.pickupLocation }} </strong>
           </div>
 
         </div>
 
+        <!-- Connecting line -->
         <div class="route-connector"></div>
 
+        <!-- Drop-off -->
         <div class="location-row">
 
-          <span class="location-icon dropoff">⌖</span>
+          <span class="location-icon dropoff"> ⌖ </span>
 
           <div>
-            <span class="info-label">Drop-off location</span>
-            <strong>{{ current.dropoffLocation }}</strong>
+            <span class="info-label"> Drop-off location </span>
+            <strong> {{ current.dropoffLocation }} </strong>
           </div>
 
         </div>
 
       </section>
 
-      <!-- Package details -->
-      <section class="info-card card">
+      <!-- Package Details -->
+      <section class="card info-card">
 
-        <p class="section-label">THE LITTLE DETAILS</p>
-
+        <p class="section-label"> THE LITTLE DETAILS </p>
         <h2>Inside your order</h2>
 
         <div class="detail-group">
-          <span class="info-label">Package details</span>
 
-          <strong>
-            {{ current.packageDetails }}
-          </strong>
+          <span class="info-label"> Package details </span>
+
+          <strong> {{ current.packageDetails }} </strong>
+
         </div>
 
         <div class="detail-group">
-          <span class="info-label">Scheduled delivery</span>
+
+          <span class="info-label"> Scheduled delivery </span>
 
           <strong>
-            {{ current.deliveryTime | date:'EEE, d MMM y · h:mm a' }}
+            {{
+              current.deliveryTime
+                | date:'EEE, d MMM y, h:mm a'
+            }}
           </strong>
+
         </div>
 
       </section>
 
     </div>
 
-    <!-- Courier information -->
-    <section class="courier-card card">
+    <!-- Courier Information -->
+    <section class="card courier-card">
 
-      <div class="courier-icon">🚚</div>
+      <div class="courier-content">
 
-      <div class="courier-copy">
-
-        <p class="section-label">YOUR DELIVERY PARTNER</p>
-
+        <p class="section-label"> YOUR DELIVERY PARTNER </p>
         <h2>Courier information</h2>
 
-        <p *ngIf="current.courier; else notAssigned">
-          <strong>{{ current.courier.name }}</strong>
+        <!-- Courier assigned -->
+        <div *ngIf="current.courier; else noCourier" class="courier-details">
 
-          <span class="muted">
-            · {{ current.courier.contact }}
-          </span>
-        </p>
+          <strong> {{ current.courier.name }} </strong>
 
-        <ng-template #notAssigned>
-          <p class="muted">
-            Courier information isn't available yet.
+          <p *ngIf="current.courier.contact" class="muted">
+            {{ current.courier.contact }}
           </p>
+
+        </div>
+
+        <!-- No courier assigned -->
+        <ng-template #noCourier>
+          <p class="muted"> No courier assigned yet. We'll update you when someone is assigned! </p>
         </ng-template>
 
       </div>
 
     </section>
 
-    <!-- Cancel button: pending orders only -->
-    <section
-      *ngIf="current.status === 'Pending'"
-      class="cancel-card card">
+    <!-- Cancel Order Section -->
+    <section *ngIf="current.status === 'Pending'" class="card cancel-card">
 
-      <div>
+      <div class="cancel-content">
+
         <h2>Need to make a change?</h2>
+        <p class="muted"> You can cancel your order before it is picked up. </p>
 
-        <p class="muted">
-          {{
-            isDemo
-            ? 'You can cancel this pending sample order.'
-            : 'Real cancellation requires backend integration.'
-          }}
-        </p>
       </div>
 
       <button
         type="button"
         class="cancel-btn"
+        [disabled]="cancelling"
         (click)="cancelPending()">
 
-        {{ isDemo ? 'Cancel sample order' : 'Request cancellation' }}
+        {{
+          cancelling
+            ? 'Cancelling...'
+            : 'Cancel Order'
+        }}
 
       </button>
 
     </section>
 
-    <p *ngIf="message" class="feedback">
-      {{ message }}
-    </p>
+    <!-- Successful cancellation message -->
+    <div
+      *ngIf="message"
+      class="feedback"
+      role="status">
+
+      <span class="feedback-icon">✓</span>
+      <span>{{ message }}</span>
+
+    </div>
 
   </ng-container>
 
