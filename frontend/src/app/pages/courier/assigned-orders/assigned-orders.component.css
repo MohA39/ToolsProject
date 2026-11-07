@@ -1,0 +1,465 @@
+:host {
+  display: block;
+  font-family: 'Nunito', sans-serif;
+  color: #2b3a78;
+}
+
+.courier-page {
+  max-width: 1100px;
+  padding: 28px 22px 60px;
+  margin: auto;
+}
+
+/* Hero */
+
+.hero {
+  background: #2b3a78;
+  color: white;
+  border-radius: 28px;
+  padding: 36px 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  overflow: hidden;
+}
+
+.hero-text {
+  max-width: 590px;
+}
+
+.eyebrow {
+  color: #ffd02e;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+
+.hero h1 {
+  color: white;
+  font-family: 'Caveat', cursive;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1;
+  margin: 14px 0;
+}
+
+.hero-text > p:last-child {
+  color: #e4e6f2;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.mascot {
+  width: 190px;
+  max-width: 30%;
+  max-height: 210px;
+  object-fit: contain;
+}
+
+/* Statistics */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 25px 0 40px;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 20px;
+  padding: 22px 12px;
+  box-shadow: 0 5px 18px rgba(43, 58, 120, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.stat-icon {
+  font-size: 25px;
+}
+
+.stat-card strong {
+  color: #2b3a78;
+  font-size: 31px;
+}
+
+.stat-card > span:last-child {
+  color: #8a8fa8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Section Heading */
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.navy {
+  color: #8a8fa8;
+}
+
+.section-heading h2 {
+  font-family: 'Caveat', cursive;
+  font-size: 48px;
+  margin: 0;
+}
+
+.subtitle {
+  color: #8a8fa8;
+  margin: 0 0 20px;
+}
+
+.decoration {
+  font-size: 55px;
+  color: #ffd02e;
+}
+
+/* Filters */
+
+.filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.filters button {
+  border: 1px solid #e1dfdc;
+  background: white;
+  color: #2b3a78;
+  border-radius: 30px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 10px 16px;
+}
+
+.filters button.active {
+  background: #2b3a78;
+  color: white;
+  border-color: #2b3a78;
+}
+
+.filters button:hover {
+  border-color: #2b3a78;
+}
+
+/* Order Cards */
+
+.orders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.order-card {
+  background: white;
+  border: 1px solid #efedf0;
+  border-radius: 22px;
+  padding: 25px;
+  box-shadow: 0 8px 22px rgba(43, 58, 120, 0.06);
+  min-width: 0;
+}
+
+.order-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 19px;
+  border-bottom: 1px solid #eee;
+}
+
+.small-label {
+  display: block;
+  color: #8a8fa8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.order-header h3 {
+  font-size: 27px;
+  margin: 5px 0 0;
+}
+
+.assignment-badge {
+  background: #fff1be;
+  border-radius: 30px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.assignment-badge.accepted {
+  background: #d9f0e0;
+}
+
+/* Delivery Locations */
+
+.delivery-route {
+  margin: 23px 0;
+}
+
+.location {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.location strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.location-dot {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 5px solid #ffd02e;
+  background: white;
+}
+
+.location-dot.dropoff {
+  border-color: #2b3a78;
+}
+
+.route-line {
+  height: 30px;
+  border-left: 2px dashed #d3d6e3;
+  margin-left: 9px;
+}
+
+/* Package Information */
+
+.order-information {
+  background: #f9f7f2;
+  border-radius: 15px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.order-information p {
+  font-size: 13px;
+  font-weight: 700;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* Delivery Status */
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.delivery-status {
+  background: #fff0b6;
+  padding: 7px 13px;
+  border-radius: 30px;
+}
+
+.delivery-status.in-transit {
+  background: #dfe7fa;
+}
+
+.delivery-status.delivered {
+  background: #d9f0e0;
+}
+
+/* Accept and Decline Buttons */
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.actions button {
+  border-radius: 13px;
+  padding: 13px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.accept-btn {
+  flex: 1;
+  background: #2b3a78;
+  color: white;
+  border: 1px solid #2b3a78;
+}
+
+.accept-btn:hover {
+  background: #394c98;
+}
+
+.decline-btn {
+  background: white;
+  color: #b44d4d;
+  border: 1px solid #e8baba;
+}
+
+.decline-btn:hover {
+  background: #fff1f1;
+}
+
+/* Order Results and Feedback */
+
+.result,
+.feedback {
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.accepted-result {
+  background: #e3f5e7;
+}
+
+.feedback {
+  background: #fff1be;
+  margin-bottom: 18px;
+}
+
+/* Update Delivery Status Button - Feature #8 */
+
+.update-status-link {
+  display: block;
+  background: #ffd02e;
+  color: #2b3a78;
+  text-decoration: none;
+  text-align: center;
+  border-radius: 13px;
+  padding: 14px;
+  margin-top: 14px;
+  font-weight: 800;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.update-status-link:hover {
+  background: #f3c321;
+}
+
+.update-status-link:focus-visible {
+  outline: 3px solid #2b3a78;
+  outline-offset: 3px;
+}
+
+/* Empty State */
+
+.empty-state {
+  background: white;
+  border-radius: 22px;
+  padding: 40px;
+  text-align: center;
+}
+
+.empty-state img {
+  width: 110px;
+  max-width: 100%;
+}
+
+.empty-state h3 {
+  font-family: 'Caveat', cursive;
+  font-size: 38px;
+  margin: 10px 0;
+}
+
+.empty-state p {
+  color: #8a8fa8;
+}
+
+/* Tablet Responsiveness */
+
+@media (max-width: 750px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .orders-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero {
+    padding: 26px 24px;
+  }
+
+  .mascot {
+    width: 110px;
+  }
+}
+
+/* Mobile Responsiveness */
+
+@media (max-width: 450px) {
+  .courier-page {
+    padding: 16px 12px 40px;
+  }
+
+  .hero h1 {
+    font-size: 39px;
+  }
+
+  .hero {
+    padding: 24px 17px;
+  }
+
+  .mascot {
+    width: 75px;
+  }
+
+  .order-card {
+    padding: 17px;
+  }
+
+  .order-information {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading h2 {
+    font-size: 40px;
+  }
+
+  .stat-card {
+    padding: 18px 10px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+
+  .actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .actions button:disabled:hover {
+   background: inherit;
+  }
+
+}

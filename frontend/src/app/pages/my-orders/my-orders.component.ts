@@ -29,6 +29,7 @@ import { Order, OrderService } from '../../services/order.service';
         <p><b>Package:</b> {{ order.packageDetails }}</p>
         <p><b>Delivery time:</b> {{ order.deliveryTime | date:'medium' }}</p>
         <p><b>Order #:</b> {{ order.id }}</p>
+        <a [routerLink]="['/orders', order.id]" class="btn small"> View Details </a>
       </div>
 
       <button *ngIf="!loading && error" class="btn" type="button" (click)="loadOrders()">
