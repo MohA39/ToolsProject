@@ -2,14 +2,94 @@
   "info": {
     "_postman_id": "c0f723c3-3648-4f23-a25d-9bd36cb74166",
     "name": "ToolsProject",
-    "description": "Postman collection for starship backend.\n\nBefore running requests, start both local Go services:\n\n- Identity Service: [http://localhost:8081](http://localhost:8081)\n    \n- Orders Service: [http://localhost:8080](http://localhost:8080)\n    \n\nSet internalApiKey to the same value as your local INTERNAL_API_KEY environment variable. Login saves the JWT into the collection variable token automatically. Protected requests require a token for the correct role (user, courier, or admin). The admin account is seeded from environment variables; do not register an admin through the public register endpoint.",
+    "description": ".",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "60017067",
     "_collection_link": "https://go.postman.co/collection/60017067-c0f723c3-3648-4f23-a25d-9bd36cb74166?source=collection_link"
   },
   "item": [
     {
-      "name": "Auth",
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "Identity service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{identityBaseUrl}}/health",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks identity and its database."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "pm.collectionVariables.set(\"userEmail\", \"user.\" + runId + \"@example.com\");",
+                  "pm.collectionVariables.set(\"courierEmail\", \"courier.\" + runId + \"@example.com\");",
+                  "pm.collectionVariables.set(\"backupCourierEmail\", \"backup.\" + runId + \"@example.com\");",
+                  "for (const key of [\"user_token\", \"courier_token\", \"admin_token\", \"userId\", \"courierId\", \"backupCourierId\", \"orderId\", \"demoOrderId\", \"declineOrderId\", \"cancelOrderId\"]) {",
+                  "  pm.collectionVariables.set(key, \"\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Orders service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/health",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks orders and its database."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Accounts and login",
       "item": [
         {
           "name": "Register user",
@@ -23,7 +103,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Sara Ahmed\",\n  \"email\": \"sara.postman@example.com\",\n  \"phone\": \"01012345678\",\n  \"password\": \"Passw0rd123\",\n  \"role\": \"user\"\n}",
+              "raw": "{\n  \"name\": \"Sara Ahmed\",\n  \"email\": \"{{userEmail}}\",\n  \"phone\": \"01012345678\",\n  \"password\": \"{{testPassword}}\",\n  \"role\": \"user\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -41,9 +121,26 @@
                 "register"
               ]
             },
-            "description": "Creates a customer account. Change the sample email if you run this more than once. Role defaults to user if omitted."
+            "description": "Uses a new email each run."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const user = pm.response.json().user;",
+                  "  pm.test(\"Account created\", function () { pm.expect(user.id).to.be.above(0); });",
+                  "  pm.collectionVariables.set(\"userId\", String(user.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Register courier",
@@ -57,7 +154,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ahmed Courier Test\",\n  \"email\": \"courier.postman@example.com\",\n  \"phone\": \"01012345679\",\n  \"password\": \"Passw0rd123\",\n  \"role\": \"courier\"\n}",
+              "raw": "{\n  \"name\": \"Ahmed Courier\",\n  \"email\": \"{{courierEmail}}\",\n  \"phone\": \"01012345679\",\n  \"password\": \"{{testPassword}}\",\n  \"role\": \"courier\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -75,23 +172,95 @@
                 "register"
               ]
             },
-            "description": "Creates a courier account for testing courier endpoints. Change the sample email if already registered."
+            "description": "Uses a new email each run."
           },
-          "response": []
-        },
-        {
-          "name": "Login",
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const user = pm.response.json().user;",
+                  "  pm.test(\"Account created\", function () { pm.expect(user.id).to.be.above(0); });",
+                  "  pm.collectionVariables.set(\"courierId\", String(user.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register backup courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mona Courier\",\n  \"email\": \"{{backupCourierEmail}}\",\n  \"phone\": \"01012345680\",\n  \"password\": \"{{testPassword}}\",\n  \"role\": \"courier\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{identityBaseUrl}}/api/auth/register",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Uses a new email each run."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const user = pm.response.json().user;",
+                  "  pm.test(\"Account created\", function () { pm.expect(user.id).to.be.above(0); });",
+                  "  pm.collectionVariables.set(\"backupCourierId\", String(user.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
                   "if (pm.response.code === 200) {",
                   "  const data = pm.response.json();",
-                  "  if (data.token) pm.collectionVariables.set('token', data.token);",
-                  "  if (data.user && data.user.id) pm.collectionVariables.set('userId', String(data.user.id));",
-                  "  if (data.user && data.user.role) pm.collectionVariables.set('lastLoginRole', data.user.role);",
+                  "  pm.test(\"Login role and token\", function () {",
+                  "    pm.expect(data.user.role).to.equal(\"user\");",
+                  "    pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "  });",
+                  "  pm.collectionVariables.set(\"user_token\", data.token);",
                   "}"
                 ]
               }
@@ -107,7 +276,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"sara.postman@example.com\",\n  \"password\": \"Passw0rd123\"\n}",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -125,55 +294,202 @@
                 "login"
               ]
             },
-            "description": "Logs in and automatically saves the returned JWT as the collection variable token. Use an account matching the role of the endpoint you want to test."
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Health",
-      "item": [
-        {
-          "name": "Identity service health",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{identityBaseUrl}}/health",
-              "host": [
-                "{{identityBaseUrl}}"
-              ],
-              "path": [
-                "health"
-              ]
-            },
-            "description": "Checks the identity service and its database."
+            "description": "Saves the token for later requests."
           },
           "response": []
         },
         {
-          "name": "Orders service health",
+          "name": "Login courier",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Login role and token\", function () {",
+                  "    pm.expect(data.user.role).to.equal(\"courier\");",
+                  "    pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "  });",
+                  "  pm.collectionVariables.set(\"courier_token\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{courierEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
-              "raw": "{{ordersBaseUrl}}/health",
+              "raw": "{{identityBaseUrl}}/api/auth/login",
               "host": [
-                "{{ordersBaseUrl}}"
+                "{{identityBaseUrl}}"
               ],
               "path": [
-                "health"
+                "api",
+                "auth",
+                "login"
               ]
             },
-            "description": "Checks the orders service and its database."
+            "description": "Saves the token for later requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Login role and token\", function () {",
+                  "    pm.expect(data.user.role).to.equal(\"admin\");",
+                  "    pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "  });",
+                  "  pm.collectionVariables.set(\"admin_token\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{identityBaseUrl}}/api/auth/login",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Saves the token for later requests."
           },
           "response": []
         }
       ]
     },
     {
-      "name": "User",
+      "name": "03 Internal",
+      "item": [
+        {
+          "name": "Get user by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Key",
+                "value": "{{internalApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{identityBaseUrl}}/internal/users/{{userId}}",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "Needs X-Internal-Key."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List active couriers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Key",
+                "value": "{{internalApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{identityBaseUrl}}/internal/couriers",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "couriers"
+              ]
+            },
+            "description": "Needs X-Internal-Key. Lists active couriers."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Create and view orders",
       "item": [
         {
           "name": "Create order",
@@ -183,7 +499,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{user_token}}",
                   "type": "string"
                 }
               ]
@@ -197,7 +513,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"2027-01-10T14:30:00Z\"\n}",
+              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"{{deliveryTime}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -214,9 +530,258 @@
                 "orders"
               ]
             },
-            "description": "Customer only. delivery_time must be a future RFC3339 timestamp. The order owner is taken from the JWT."
+            "description": "Saves the order ID. Delivery time is tomorrow."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"deliveryTime\", new Date(Date.now() + 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const order = pm.response.json().order;",
+                  "  pm.test(\"New pending order\", function () {",
+                  "    pm.expect(order.id).to.be.above(0);",
+                  "    pm.expect(order.status).to.equal(\"PENDING\");",
+                  "    pm.expect(order.user_id).to.equal(Number(pm.collectionVariables.get(\"userId\")));",
+                  "  });",
+                  "  pm.collectionVariables.set(\"orderId\", String(order.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create delivery demo order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"{{deliveryTime}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Saves the order ID. Delivery time is tomorrow."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"deliveryTime\", new Date(Date.now() + 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const order = pm.response.json().order;",
+                  "  pm.test(\"New pending order\", function () {",
+                  "    pm.expect(order.id).to.be.above(0);",
+                  "    pm.expect(order.status).to.equal(\"PENDING\");",
+                  "    pm.expect(order.user_id).to.equal(Number(pm.collectionVariables.get(\"userId\")));",
+                  "  });",
+                  "  pm.collectionVariables.set(\"demoOrderId\", String(order.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create reassignment and decline order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"{{deliveryTime}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Saves the order ID. Delivery time is tomorrow."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"deliveryTime\", new Date(Date.now() + 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const order = pm.response.json().order;",
+                  "  pm.test(\"New pending order\", function () {",
+                  "    pm.expect(order.id).to.be.above(0);",
+                  "    pm.expect(order.status).to.equal(\"PENDING\");",
+                  "    pm.expect(order.user_id).to.equal(Number(pm.collectionVariables.get(\"userId\")));",
+                  "  });",
+                  "  pm.collectionVariables.set(\"declineOrderId\", String(order.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order to cancel",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"{{deliveryTime}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Saves the order ID. Delivery time is tomorrow."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"deliveryTime\", new Date(Date.now() + 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 201) {",
+                  "  const order = pm.response.json().order;",
+                  "  pm.test(\"New pending order\", function () {",
+                  "    pm.expect(order.id).to.be.above(0);",
+                  "    pm.expect(order.status).to.equal(\"PENDING\");",
+                  "    pm.expect(order.user_id).to.equal(Number(pm.collectionVariables.get(\"userId\")));",
+                  "  });",
+                  "  pm.collectionVariables.set(\"cancelOrderId\", String(order.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get my orders",
@@ -226,7 +791,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{user_token}}",
                   "type": "string"
                 }
               ]
@@ -254,9 +819,21 @@
                 }
               ]
             },
-            "description": "Customer only. Pagination defaults to page=1 and limit=20; maximum limit is 100."
+            "description": "User only. Default page=1, limit=20. Max limit is 100."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get order details",
@@ -266,7 +843,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{user_token}}",
                   "type": "string"
                 }
               ]
@@ -284,9 +861,21 @@
                 "{{orderId}}"
               ]
             },
-            "description": "Any authenticated role, but access is limited to the order owner, assigned courier, or admin."
+            "description": "For the owner, assigned courier or admin."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Cancel my order",
@@ -296,43 +885,47 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{user_token}}",
                   "type": "string"
                 }
               ]
             },
             "method": "POST",
             "header": [],
-            "url": {
-              "raw": "{{ordersBaseUrl}}/api/orders/{{orderId}}/cancel",
-              "host": [
-                "{{ordersBaseUrl}}"
-              ],
-              "path": [
-                "api",
-                "orders",
-                "{{orderId}}",
-                "cancel"
-              ]
-            },
-            "description": "Customer only. Only the owner can cancel an order that is still pending. No request body."
+            "url": "{{ordersBaseUrl}}/api/orders/{{cancelOrderId}}/cancel",
+            "description": "User only. Your order must still be pending."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"CANCELLED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Courier",
+      "name": "05 Assignments and courier",
       "item": [
         {
-          "name": "List assigned orders",
+          "name": "List couriers",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -340,131 +933,62 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{ordersBaseUrl}}/api/courier/orders?page=1&limit=20&status=PENDING",
+              "raw": "{{ordersBaseUrl}}/api/admin/couriers",
               "host": [
                 "{{ordersBaseUrl}}"
               ],
               "path": [
                 "api",
-                "courier",
-                "orders"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "limit",
-                  "value": "20"
-                },
-                {
-                  "key": "status",
-                  "value": "PENDING"
-                }
+                "admin",
+                "couriers"
               ]
             },
-            "description": "Courier only. The status query parameter is optional. Returns orders assigned to the logged-in courier."
+            "description": "Admin only. Includes active order counts."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Accept or decline assignment",
+          "name": "List available couriers",
           "request": {
+            "method": "GET",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
             },
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"response\": \"accept\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/response",
-              "host": [
-                "{{ordersBaseUrl}}"
-              ],
-              "path": [
-                "api",
-                "courier",
-                "orders",
-                "{{orderId}}",
-                "response"
-              ]
-            },
-            "description": "Courier only. Response must be accept or decline."
+            "header": [],
+            "url": "{{ordersBaseUrl}}/api/admin/couriers"
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
         },
-        {
-          "name": "Update delivery status",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"note\": \"Package collected\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/status",
-              "host": [
-                "{{ordersBaseUrl}}"
-              ],
-              "path": [
-                "api",
-                "courier",
-                "orders",
-                "{{orderId}}",
-                "status"
-              ]
-            },
-            "description": "Courier only. Normal progression is PICKED_UP, IN_TRANSIT, then DELIVERED. Optional note is limited to 500 characters."
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Admin",
-      "item": [
         {
           "name": "List all orders",
           "request": {
@@ -473,7 +997,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -513,9 +1037,434 @@
                 }
               ]
             },
-            "description": "Admin only. All query filters are optional: page, limit, status, courier_id, user_id."
+            "description": "Admin only. Filters are optional."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List and filter orders",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{ordersBaseUrl}}/api/admin/orders?page=1&limit=20&status=PENDING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign order to courier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courier_id\": {{courierId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/orders/{{orderId}}/assign",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "assign"
+              ]
+            },
+            "description": "Uses the courier ID saved during registration."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"PENDING\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign decline order to backup courier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courier_id\": {{backupCourierId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{declineOrderId}}/assign",
+            "description": "Uses the courier ID saved during registration."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"PENDING\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reassign order to main courier",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{declineOrderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courier_id\": {{courierId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Uses the courier ID saved during registration."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"PENDING\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decline assignment",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{declineOrderId}}/response",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"decline\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"UNASSIGNED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List assigned orders",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders?page=1&limit=20&status=PENDING",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                }
+              ]
+            },
+            "description": "Courier only. Status filter is optional."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept assignment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"accept\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/response",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders",
+                "{{orderId}}",
+                "response"
+              ]
+            },
+            "description": "Courier only. Use accept or decline."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"ACCEPTED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update delivery status",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"note\": \"Package collected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Courier only. PICKED_UP, then IN_TRANSIT, then DELIVERED. Note is optional, max 500 chars."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"PICKED_UP\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update order status",
@@ -525,7 +1474,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -559,10 +1508,391 @@
                 "status"
               ]
             },
-            "description": "Admin only. Admin can override the normal courier status progression. Optional note is limited to 500 characters."
+            "description": "Admin only. Can override the normal status order. Note max 500 chars."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"CANCELLED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Delivery flow",
+      "item": [
+        {
+          "name": "Assign order for delivery",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{demoOrderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courier_id\": {{courierId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"PENDING\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
+        {
+          "name": "View assigned orders",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{ordersBaseUrl}}/api/courier/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept order",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{demoOrderId}}/response",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"accept\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order assignment_status\", function () { pm.expect(pm.response.json().order.assignment_status).to.equal(\"ACCEPTED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject skipped transition (expected 409)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{demoOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark picked up",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{demoOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"note\": \"Collected from merchant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"PICKED_UP\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark in transit",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{demoOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"IN_TRANSIT\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark delivered",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courier_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/courier/orders/{{demoOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\",\n  \"note\": \"Handed to recipient\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"DELIVERED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin override",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{demoOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"note\": \"Demo admin override\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status\", function () { pm.expect(pm.response.json().order.status).to.equal(\"CANCELLED\"); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Delete test orders",
+      "item": [
         {
           "name": "Delete order",
           "request": {
@@ -571,7 +1901,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -590,141 +1920,111 @@
                 "{{orderId}}"
               ]
             },
-            "description": "Admin only. Successful deletion returns HTTP 204. No request body."
+            "description": "Admin only. Deletes the order. Returns 204."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "List couriers",
+          "name": "Delete delivery demo order",
           "request": {
+            "method": "DELETE",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
             },
-            "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{ordersBaseUrl}}/api/admin/couriers",
-              "host": [
-                "{{ordersBaseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "couriers"
-              ]
-            },
-            "description": "Admin only. Lists couriers and their active order counts."
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{demoOrderId}}"
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Assign order to courier",
+          "name": "Delete declined order",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
             },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"courier_id\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{ordersBaseUrl}}/api/admin/orders/{{orderId}}/assign",
-              "host": [
-                "{{ordersBaseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "orders",
-                "{{orderId}}",
-                "assign"
-              ]
-            },
-            "description": "Admin only. courier_id must refer to an active courier."
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{declineOrderId}}",
+            "description": "Admin only. Deletes the order. Returns 204."
           },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Internal",
-      "item": [
-        {
-          "name": "Get user by ID",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Internal-Key",
-                "value": "{{internalApiKey}}",
-                "type": "text"
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
               }
-            ],
-            "url": {
-              "raw": "{{identityBaseUrl}}/internal/users/{{userId}}",
-              "host": [
-                "{{identityBaseUrl}}"
-              ],
-              "path": [
-                "internal",
-                "users",
-                "{{userId}}"
-              ]
-            },
-            "description": "Internal endpoint. Requires X-Internal-Key. Intended for service-to-service calls."
-          },
-          "response": []
+            }
+          ]
         },
         {
-          "name": "List active couriers",
+          "name": "Delete cancelled order",
           "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Internal-Key",
-                "value": "{{internalApiKey}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{identityBaseUrl}}/internal/couriers",
-              "host": [
-                "{{identityBaseUrl}}"
-              ],
-              "path": [
-                "internal",
-                "couriers"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
-            "description": "Internal endpoint. Requires X-Internal-Key. Returns active courier accounts."
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ordersBaseUrl}}/api/admin/orders/{{cancelOrderId}}",
+            "description": "Admin only. Deletes the order. Returns 204."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
@@ -732,35 +2032,98 @@
   "variable": [
     {
       "key": "identityBaseUrl",
-      "value": "http://localhost:8081"
+      "value": "http://localhost:8081",
+      "type": "string"
     },
     {
       "key": "ordersBaseUrl",
-      "value": "http://localhost:8080"
+      "value": "http://localhost:8080",
+      "type": "string"
     },
     {
-      "key": "token",
-      "value": ""
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
     },
     {
       "key": "internalApiKey",
-      "value": ""
+      "value": "",
+      "type": "string"
     },
     {
-      "key": "orderId",
-      "value": "2"
+      "key": "testPassword",
+      "value": "Passw0rd123",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "courierEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "backupCourierEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "courier_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "type": "string"
     },
     {
       "key": "userId",
-      "value": "4"
+      "value": "",
+      "type": "string"
     },
     {
       "key": "courierId",
-      "value": "2"
+      "value": "",
+      "type": "string"
     },
     {
-      "key": "lastLoginRole",
-      "value": ""
+      "key": "backupCourierId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declineOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cancelOrderId",
+      "value": "",
+      "type": "string"
     }
   ]
 }
