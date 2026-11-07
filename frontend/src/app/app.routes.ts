@@ -1,3 +1,7 @@
+import { CourierAssignmentsComponent } from './pages/admin/courier-assignments/courier-assignments.component';
+import { UpdateStatusComponent } from './pages/courier/update-status/update-status.component';
+import { AssignedOrdersComponent } from './pages/courier/assigned-orders/assigned-orders.component';
+import { OrderDetailsComponent } from './pages/order-details/order-details.component';
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
@@ -42,6 +46,30 @@ export const routes: Routes = [
     component: ManageOrdersComponent,
     canActivate: [authGuard],
     data: { role: 'admin' }
+  },
+  {
+  path: 'orders/:id',
+  component: OrderDetailsComponent,
+  canActivate: [authGuard],
+  data: { role: 'user' }
+  },
+  {
+  path: 'courier/assigned-orders',
+  component: AssignedOrdersComponent,
+  canActivate: [authGuard],
+  data: { role: 'courier' }
+  },
+  {
+  path: 'courier/update-status/:id',
+  component: UpdateStatusComponent,
+  canActivate: [authGuard],
+  data: { role: 'courier' }
+  },
+  {
+  path: 'admin/courier-assignments',
+  component: CourierAssignmentsComponent,
+  canActivate: [authGuard],
+  data: { role: 'admin' }
   },
   { path: '**', redirectTo: 'login' }
 ];
