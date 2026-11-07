@@ -56,28 +56,6 @@
   object-fit: contain;
 }
 
-.demo-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 18px 0;
-  color: #858ba7;
-  font-size: 13px;
-}
-
-.demo-notice button {
-  cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-  border: 1px solid #d5d8e3;
-  background: white;
-  color: #2b3a78;
-  border-radius: 20px;
-  padding: 8px 14px;
-}
-
 /* Statistics */
 
 .stats {
@@ -225,10 +203,6 @@
   background: #d9f0e0;
 }
 
-.assignment-badge.declined {
-  background: #fae0e0;
-}
-
 /* Delivery Locations */
 
 .delivery-route {
@@ -362,10 +336,6 @@
   background: #e3f5e7;
 }
 
-.declined-result {
-  background: #fbe9e9;
-}
-
 .feedback {
   background: #fff1be;
   margin-bottom: 18px;
@@ -482,4 +452,14 @@
   .actions button {
     width: 100%;
   }
+
+  .actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .actions button:disabled:hover {
+   background: inherit;
+  }
+
 }

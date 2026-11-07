@@ -1,12 +1,7 @@
-
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-
-import {
-  CourierDemoService,
-  CourierOrder
-} from '../../../services/courier-demo.service';
+import { OrderDetails, OrderService } from '../../../services/order.service';
 
 type NextStatus = 'Picked Up' | 'In Transit' | 'Delivered';
 
@@ -20,9 +15,13 @@ type NextStatus = 'Picked Up' | 'In Transit' | 'Delivered';
 export class UpdateStatusComponent implements OnInit {
 
   private readonly route = inject(ActivatedRoute);
-  private readonly courierService = inject(CourierDemoService);
+  private readonly orderService = inject(OrderService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  order: CourierOrder | null = null;
+  order: OrderDetails | null = null;
+
+  loading = false;
+  saving = false;
   message = '';
   error = '';
 
@@ -34,17 +33,14 @@ export class UpdateStatusComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-
-    // Read the order ID from the URL
     this.route.paramMap.subscribe(params => {
-
       const id = Number(params.get('id'));
 
+      this.order = null;
       this.message = '';
       this.error = '';
 
       if (!Number.isInteger(id) || id <= 0) {
-        this.order = null;
         this.error = 'Invalid order number.';
         return;
       }
@@ -53,32 +49,37 @@ export class UpdateStatusComponent implements OnInit {
     });
   }
 
+  // Get the real order from the backend
   loadOrder(id: number): void {
+    this.loading = true;
+    this.error = '';
 
-    const orders = this.courierService.getAssignedOrders();
-
-    this.order = orders.find(order => order.id === id) ?? null;
-
-    if (!this.order) {
-      this.error = 'Order not found in the demo assignments.';
-    }
+    this.orderService.getOrderDetails(id).subscribe({
+      next: (order) => {
+        this.order = order;
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.order = null;
+        this.loading = false;
+        this.error = err.error?.error || 'Unable to load this delivery.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
-  // Current position in the delivery timeline
+  // Current delivery progress
   get currentStepIndex(): number {
-
     if (!this.order) return -1;
-
     return this.steps.indexOf(this.order.status);
   }
 
-  // Calculate the next allowed status
+  // Determine the next allowed status
   get nextStatus(): NextStatus | null {
-
     if (!this.order) return null;
 
     switch (this.order.status) {
-
       case 'Pending':
         return 'Picked Up';
 
@@ -93,38 +94,44 @@ export class UpdateStatusComponent implements OnInit {
     }
   }
 
+  // Only accepted orders can be updated
   get canUpdate(): boolean {
-
     return this.order?.assignmentStatus === 'Accepted'
-      && this.nextStatus !== null;
+      && this.nextStatus !== null
+      && !this.saving;
   }
 
   get isDelivered(): boolean {
     return this.order?.status === 'Delivered';
   }
 
-  // Advance the package to its next delivery stage
+  // Update the real order in MySQL
   updateStatus(): void {
-
     if (!this.order || !this.canUpdate) return;
 
     const next = this.nextStatus;
 
     if (!next) return;
 
-    const updated = this.courierService.updateDeliveryStatus(
-      this.order.id,
-      next
-    );
+    const orderId = this.order.id;
 
-    if (!updated) {
-      this.message = 'This status change is not allowed.';
-      return;
-    }
+    this.saving = true;
+    this.error = '';
+    this.message = '';
 
-    this.order = updated;
+    this.orderService.updateCourierStatus(orderId, next).subscribe({
+      next: () => {
+        this.saving = false;
+        this.message = `Package #${orderId} updated to ${next}!`;
 
-    this.message =
-      `Package #${updated.id} updated to ${updated.status}!`;
+        // Fetch the latest status from the database
+        this.loadOrder(orderId);
+      },
+      error: (err) => {
+        this.saving = false;
+        this.error = err.error?.error || 'Unable to update delivery status.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

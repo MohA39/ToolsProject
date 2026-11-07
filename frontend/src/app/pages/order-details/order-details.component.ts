@@ -1,56 +1,7 @@
-
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Order, OrderService } from '../../services/order.service';
-
-// Information about the courier delivering the package
-interface CourierInfo {
-  name: string;
-  contact: string;
-}
-
-// Extend the existing Order model with courier information
-interface OrderDetailsView extends Order {
-  courier?: CourierInfo | null;
-}
-
-// Demo orders for testing without a backend
-const SAMPLE_ORDERS: OrderDetailsView[] = [
-  {
-    id: 1001,
-    pickupLocation: 'New Cairo, Cairo',
-    dropoffLocation: 'Maadi, Cairo',
-    packageDetails: 'A small box with handmade accessories',
-    deliveryTime: '2026-11-10T14:30:00',
-    status: 'Pending',
-    courier: null
-  },
-  {
-    id: 1002,
-    pickupLocation: 'Nasr City, Cairo',
-    dropoffLocation: 'Sheikh Zayed, Giza',
-    packageDetails: 'Clothing order - 2 items',
-    deliveryTime: '2026-11-09T12:00:00',
-    status: 'In Transit',
-    courier: {
-      name: 'Demo Courier',
-      contact: 'Not available in preview'
-    }
-  },
-  {
-    id: 1003,
-    pickupLocation: 'Heliopolis, Cairo',
-    dropoffLocation: 'Dokki, Giza',
-    packageDetails: 'Books and stationery',
-    deliveryTime: '2026-11-05T16:00:00',
-    status: 'Delivered',
-    courier: {
-      name: 'Demo Courier',
-      contact: 'Not available in preview'
-    }
-  }
-];
+import { OrderDetails, OrderService } from '../../services/order.service';
 
 @Component({
   selector: 'app-order-details',
@@ -72,33 +23,27 @@ export class OrderDetailsComponent implements OnInit {
     'Delivered'
   ];
 
-  readonly sampleIds = [1001, 1002, 1003];
+  order: OrderDetails | null = null;
 
-  order: OrderDetailsView | null = null;
-
-  isDemo = false;
   loading = false;
+  cancelling = false;
   error = '';
   message = '';
 
-  // Find the current delivery step
+  // Find the current step in the delivery progress
   get currentStepIndex(): number {
     if (!this.order) return -1;
-
     return this.steps.indexOf(this.order.status);
   }
 
-  // Check if the order has been cancelled
+  // Check whether this order is cancelled
   get isCancelled(): boolean {
     return this.order?.status === 'Cancelled';
   }
 
   ngOnInit(): void {
 
-    // Check whether we are opening the demo page
-    this.isDemo = this.route.snapshot.data['demo'] === true;
-
-    // Read the order ID from the URL
+    // Read the real order ID from the URL
     this.route.paramMap.subscribe(params => {
 
       const id = Number(params.get('id'));
@@ -112,82 +57,79 @@ export class OrderDetailsComponent implements OnInit {
         return;
       }
 
-      // Load sample data without using the backend
-      if (this.isDemo) {
+      this.loadOrder(id);
+    });
+  }
 
-        const sample = SAMPLE_ORDERS.find(item => item.id === id);
+  // Retrieve actual order details from the backend
+  loadOrder(id: number): void {
 
-        this.order = sample
-          ? {
-              ...sample,
-              courier: sample.courier ? { ...sample.courier } : null
-            }
-          : null;
+    this.loading = true;
+    this.error = '';
+    this.orderService.getOrderDetails(id).subscribe({
 
-        if (!this.order) {
-          this.error = 'This sample order was not found.';
-        }
+      next: (order) => {
+        this.order = order;
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
 
-        return;
+      error: (err) => {
+
+        this.order = null;
+        this.loading = false;
+        this.error = err.error?.error || 'Unable to load this order. Please try again.';
+        this.changeDetector.markForCheck();
       }
-
-      // Load actual orders using the existing OrderService
-      this.loading = true;
-
-      this.orderService.getMyOrders().subscribe({
-
-        next: orders => {
-
-          this.order = orders.find(item => item.id === id) ?? null;
-
-          this.error = this.order
-            ? ''
-            : 'Order not found in your account.';
-
-          this.loading = false;
-          this.changeDetector.markForCheck();
-        },
-
-        error: () => {
-
-          this.error =
-            'Unable to load this order. Please try again when the backend is available.';
-
-          this.loading = false;
-          this.changeDetector.markForCheck();
-        }
-
-      });
 
     });
   }
 
-  // Cancel a pending order
+  // Cancel a pending order using the real backend
   cancelPending(): void {
 
-    if (!this.order || this.order.status !== 'Pending') {
+    if (
+      !this.order ||
+      this.order.status !== 'Pending' ||
+      this.cancelling
+    ) {
       return;
     }
 
-    // Real cancellation needs a backend endpoint
-    if (!this.isDemo) {
-      this.message =
-        'Real order cancellation will be available after backend integration.';
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Cancel sample order #${this.order.id}?`
-    );
+    const confirmed = window.confirm(`Are you sure you want to cancel order #${this.order.id}?`);
 
     if (!confirmed) return;
 
-    this.order = {
-      ...this.order,
-      status: 'Cancelled'
-    };
+    this.cancelling = true;
+    this.error = '';
+    this.message = '';
 
-    this.message =
-      'Sample order cancelled! Refreshing the page resets this demo.';
+    const orderId = this.order.id;
+
+    this.orderService.cancelOrder(orderId).subscribe({
+
+      next: (updatedOrder) => {
+
+        this.cancelling = false;
+
+        // Update the displayed order status
+        if (this.order) {
+          this.order = {
+            ...this.order,
+            status: updatedOrder.status
+          };
+        }
+
+        this.message = `Order #${orderId} was cancelled successfully!`;
+        this.changeDetector.markForCheck();
+      },
+
+      error: (err) => {
+        this.cancelling = false;
+        this.error = err.error?.error || 'Unable to cancel this order.';
+        this.changeDetector.markForCheck();
+      }
+
+    });
   }
 }

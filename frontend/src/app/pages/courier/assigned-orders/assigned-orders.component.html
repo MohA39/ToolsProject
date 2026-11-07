@@ -1,78 +1,51 @@
-
 <main class="courier-page">
-
-  <!-- Header -->
   <section class="hero">
     <div class="hero-text">
       <p class="eyebrow">YOUR DELIVERY DASHBOARD ✦</p>
       <h1>Ready to deliver some happiness?</h1>
-      <p>
-        Your next little adventure starts here.
-        Check your packages and get moving!
-      </p>
+      <p>Your next little adventure starts here. Check your packages and get moving!</p>
     </div>
-
-    <img
-      src="assets/mascot.png"
-      class="mascot"
-      alt="Smiling yellow star mascot">
+    <img src="assets/mascot.png" class="mascot" alt="Smiling yellow star mascot">
   </section>
 
-  <div class="demo-notice">
-    <span>✦ Demo courier · Sample assignments</span>
-    <button type="button" (click)="resetOrders()">
-      Reset demo
-    </button>
-  </div>
+  <p *ngIf="loading" class="feedback">Loading assigned orders...</p>
+  <p *ngIf="error" class="feedback" role="alert">{{ error }}</p>
 
-  <!-- Statistics -->
   <section class="stats">
-
     <div class="stat-card">
       <span class="stat-icon">📦</span>
       <strong>{{ totalOrders }}</strong>
       <span>Total assigned</span>
     </div>
-
     <div class="stat-card">
       <span class="stat-icon">⏳</span>
       <strong>{{ pendingCount }}</strong>
       <span>Awaiting response</span>
     </div>
-
     <div class="stat-card">
       <span class="stat-icon">💛</span>
       <strong>{{ acceptedCount }}</strong>
       <span>Accepted</span>
     </div>
-
     <div class="stat-card">
-      <span class="stat-icon">↩</span>
-      <strong>{{ declinedCount }}</strong>
-      <span>Declined</span>
+      <span class="stat-icon">✓</span>
+      <strong>{{ deliveredCount }}</strong>
+      <span>Delivered</span>
     </div>
-
   </section>
 
-  <!-- Orders section -->
   <section class="orders-section">
-
     <div class="section-heading">
       <div>
         <p class="eyebrow navy">YOUR LITTLE MISSIONS</p>
         <h2>Assigned orders</h2>
-        <p class="subtitle">
-          All the packages waiting for you.
-        </p>
+        <p class="subtitle">All the packages waiting for you.</p>
       </div>
       <span class="decoration">✦</span>
     </div>
 
-    <!-- Filters -->
     <div class="filters">
-      <button
-        *ngFor="let filter of filters"
-        type="button"
+      <button *ngFor="let filter of filters" type="button"
         [class.active]="activeFilter === filter"
         [attr.aria-pressed]="activeFilter === filter"
         (click)="setFilter(filter)">
@@ -80,37 +53,21 @@
       </button>
     </div>
 
-    <p
-      *ngIf="message"
-      class="feedback"
-      role="status">
-      {{ message }}
-    </p>
+    <p *ngIf="message" class="feedback" role="status">{{ message }}</p>
 
-    <!-- Order cards -->
     <div class="orders-grid">
-
-      <article
-        *ngFor="let order of visibleOrders"
-        class="order-card">
-
+      <article *ngFor="let order of visibleOrders" class="order-card">
         <div class="order-header">
           <div>
             <span class="small-label">PACKAGE</span>
             <h3>#{{ order.id }}</h3>
           </div>
-
-          <span
-            class="assignment-badge"
-            [class.accepted]="order.assignmentStatus === 'Accepted'"
-            [class.declined]="order.assignmentStatus === 'Declined'">
+          <span class="assignment-badge" [class.accepted]="order.assignmentStatus === 'Accepted'">
             {{ order.assignmentStatus }}
           </span>
         </div>
 
-        <!-- Pickup and delivery -->
         <div class="delivery-route">
-
           <div class="location">
             <span class="location-dot pickup"></span>
             <div>
@@ -118,9 +75,7 @@
               <strong>{{ order.pickupLocation }}</strong>
             </div>
           </div>
-
           <div class="route-line"></div>
-
           <div class="location">
             <span class="location-dot dropoff"></span>
             <div>
@@ -128,7 +83,6 @@
               <strong>{{ order.dropoffLocation }}</strong>
             </div>
           </div>
-
         </div>
 
         <div class="order-information">
@@ -136,81 +90,49 @@
             <span class="small-label">PACKAGE DETAILS</span>
             <p>{{ order.packageDetails }}</p>
           </div>
-
           <div>
             <span class="small-label">DELIVERY TIME</span>
             <p>{{ order.deliveryTime | date:'d MMM y, h:mm a' }}</p>
           </div>
         </div>
 
-        <!-- Delivery status -->
         <div class="status-row">
           <span>Delivery status</span>
-          <span
-            class="delivery-status"
+          <span class="delivery-status"
             [class.in-transit]="order.status === 'In Transit'"
             [class.delivered]="order.status === 'Delivered'">
             {{ order.status }}
           </span>
         </div>
 
-        <!-- Action buttons -->
-        <div
-          class="actions"
-          *ngIf="order.assignmentStatus === 'Awaiting response'">
-
-          <button
-            type="button"
-            class="accept-btn"
+        <div class="actions" *ngIf="order.assignmentStatus === 'Awaiting response' && order.status !== 'Delivered' && order.status !== 'Cancelled'">
+          <button type="button" class="accept-btn"
+            [disabled]="busyOrderId !== null"
             (click)="acceptOrder(order)">
-            ✓ Accept order
+            {{ busyOrderId === order.id ? 'Processing...' : '✓ Accept order' }}
           </button>
-
-          <button
-            type="button"
-            class="decline-btn"
-            (click)="declineOrder(order)">
-            Decline
-          </button>
-
+          <button type="button" class="decline-btn"
+            [disabled]="busyOrderId !== null"
+            (click)="declineOrder(order)">Decline</button>
         </div>
 
-        <div
-          class="result accepted-result"
-          *ngIf="order.assignmentStatus === 'Accepted'">
+        <div *ngIf="order.assignmentStatus === 'Accepted'" class="result accepted-result">
           ✓ You've accepted this delivery!
         </div>
 
-        <div
-          class="result declined-result"
-          *ngIf="order.assignmentStatus === 'Declined'">
-          This assignment was declined.
-        </div>
-
-        <!-- Update status link -->
-        <a
-          *ngIf="order.assignmentStatus === 'Accepted'"
-          [routerLink]="['/preview/courier/update-status', order.id]"
+        <a *ngIf="order.assignmentStatus === 'Accepted'"
+          [routerLink]="['/courier/update-status', order.id]"
           class="update-status-link">
-
-          {{
-            order.status === 'Delivered'
-              ? 'View completed delivery'
-              : 'Update delivery status'
-          }} →
+          {{ order.status === 'Delivered' ? 'View completed delivery' : 'Update delivery status' }}
         </a>
 
       </article>
-
     </div>
 
-    <!-- Empty state -->
-    <div *ngIf="visibleOrders.length === 0" class="empty-state">
-      <img src="assets/star.png" alt="" />
+    <div *ngIf="!loading && visibleOrders.length === 0" class="empty-state">
+      <img src="assets/star.png" alt="">
       <h3>No packages here!</h3>
       <p>Looks like you're all caught up for now.</p>
     </div>
-
   </section>
-
 </main>
