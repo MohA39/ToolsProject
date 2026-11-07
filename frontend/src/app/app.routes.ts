@@ -48,27 +48,22 @@ export const routes: Routes = [
     data: { role: 'admin' }
   },
   {
-  path: 'preview/order-details/:id',
-  component: OrderDetailsComponent,
-  data: { demo: true }
-  },
-  {
   path: 'orders/:id',
   component: OrderDetailsComponent,
   canActivate: [authGuard],
   data: { role: 'user' }
   },
   {
-  path: 'preview/courier/assigned-orders',
-  component: AssignedOrdersComponent
+  path: 'courier/assigned-orders',
+  component: AssignedOrdersComponent,
+  canActivate: [authGuard],
+  data: { role: 'courier' }
   },
   {
-  path: 'preview/courier/update-status/:id',
-  component: UpdateStatusComponent
-  },
-  {
-  path: 'preview/admin/courier-assignments',
-  component: CourierAssignmentsComponent
+  path: 'courier/update-status/:id',
+  component: UpdateStatusComponent,
+  canActivate: [authGuard],
+  data: { role: 'courier' }
   },
   {
   path: 'admin/courier-assignments',

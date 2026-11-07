@@ -71,10 +71,11 @@
   transform: rotate(8deg);
 }
 
-.demo-note {
-  margin: 18px 0;
+.loading-note {
+  margin: 20px 0;
   color: #8a8fa8;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* Cards */
@@ -307,9 +308,16 @@
   cursor: pointer;
 }
 
-.update-btn:hover {
+
+.update-btn:not(:disabled):hover {
   background: #394c98;
 }
+
+.update-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 
 .success-state {
   background: #fff6d9;

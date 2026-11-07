@@ -16,6 +16,14 @@ import { AuthService, RegisterData } from '../../services/auth.service';
 
       <form #formElement="ngForm" (ngSubmit)="submit()">
         <div class="field">
+          <label for="role">Register as</label>
+          <select id="role" name="role" [(ngModel)]="form.role" required>
+            <option value="user">Customer</option>
+            <option value="courier">Courier</option>
+          </select>
+        </div>
+
+        <div class="field">
           <label for="name">Name</label>
           <input id="name" name="name" [(ngModel)]="form.name"
                  required minlength="2" autocomplete="name">
@@ -55,9 +63,9 @@ import { AuthService, RegisterData } from '../../services/auth.service';
 })
 export class RegisterComponent {
   private readonly changeDetector = inject(ChangeDetectorRef);
-  form: RegisterData = { name: '', email: '', phone: '', password: '' };
-  error = '';
-  loading = false;
+    form: RegisterData = { role: 'user', name: '', email: '', phone: '', password: '' };
+    error = '';
+    loading = false;
 
   constructor(private auth: AuthService, private router: Router) {}
 

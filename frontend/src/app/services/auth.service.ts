@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { API_URL } from './api.config';
 
 export interface RegisterData {
+  role: 'user' | 'courier';
   name: string;
   email: string;
   phone: string;
