@@ -1,0 +1,766 @@
+{
+  "info": {
+    "_postman_id": "c0f723c3-3648-4f23-a25d-9bd36cb74166",
+    "name": "ToolsProject",
+    "description": "Postman collection for starship backend.\n\nBefore running requests, start both local Go services:\n\n- Identity Service: [http://localhost:8081](http://localhost:8081)\n    \n- Orders Service: [http://localhost:8080](http://localhost:8080)\n    \n\nSet internalApiKey to the same value as your local INTERNAL_API_KEY environment variable. Login saves the JWT into the collection variable token automatically. Protected requests require a token for the correct role (user, courier, or admin). The admin account is seeded from environment variables; do not register an admin through the public register endpoint.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60017067",
+    "_collection_link": "https://go.postman.co/collection/60017067-c0f723c3-3648-4f23-a25d-9bd36cb74166?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sara Ahmed\",\n  \"email\": \"sara.postman@example.com\",\n  \"phone\": \"01012345678\",\n  \"password\": \"Passw0rd123\",\n  \"role\": \"user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{identityBaseUrl}}/api/auth/register",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates a customer account. Change the sample email if you run this more than once. Role defaults to user if omitted."
+          },
+          "response": []
+        },
+        {
+          "name": "Register courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ahmed Courier Test\",\n  \"email\": \"courier.postman@example.com\",\n  \"phone\": \"01012345679\",\n  \"password\": \"Passw0rd123\",\n  \"role\": \"courier\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{identityBaseUrl}}/api/auth/register",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates a courier account for testing courier endpoints. Change the sample email if already registered."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.token) pm.collectionVariables.set('token', data.token);",
+                  "  if (data.user && data.user.id) pm.collectionVariables.set('userId', String(data.user.id));",
+                  "  if (data.user && data.user.role) pm.collectionVariables.set('lastLoginRole', data.user.role);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sara.postman@example.com\",\n  \"password\": \"Passw0rd123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{identityBaseUrl}}/api/auth/login",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in and automatically saves the returned JWT as the collection variable token. Use an account matching the role of the endpoint you want to test."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Identity service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{identityBaseUrl}}/health",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks the identity service and its database."
+          },
+          "response": []
+        },
+        {
+          "name": "Orders service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/health",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks the orders service and its database."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "item": [
+        {
+          "name": "Create order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_location\": \"12 Tahrir Sq, Cairo\",\n  \"dropoff_location\": \"45 Nile Corniche, Giza\",\n  \"package_details\": \"Small box\",\n  \"delivery_time\": \"2027-01-10T14:30:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Customer only. delivery_time must be a future RFC3339 timestamp. The order owner is taken from the JWT."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my orders",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders/my-orders?page=1&limit=20",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my-orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Customer only. Pagination defaults to page=1 and limit=20; maximum limit is 100."
+          },
+          "response": []
+        },
+        {
+          "name": "Get order details",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders/{{orderId}}",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "description": "Any authenticated role, but access is limited to the order owner, assigned courier, or admin."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel my order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/orders/{{orderId}}/cancel",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}",
+                "cancel"
+              ]
+            },
+            "description": "Customer only. Only the owner can cancel an order that is still pending. No request body."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Courier",
+      "item": [
+        {
+          "name": "List assigned orders",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders?page=1&limit=20&status=PENDING",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                }
+              ]
+            },
+            "description": "Courier only. The status query parameter is optional. Returns orders assigned to the logged-in courier."
+          },
+          "response": []
+        },
+        {
+          "name": "Accept or decline assignment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"accept\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/response",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders",
+                "{{orderId}}",
+                "response"
+              ]
+            },
+            "description": "Courier only. Response must be accept or decline."
+          },
+          "response": []
+        },
+        {
+          "name": "Update delivery status",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"note\": \"Package collected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/courier/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "courier",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Courier only. Normal progression is PICKED_UP, IN_TRANSIT, then DELIVERED. Optional note is limited to 500 characters."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "List all orders",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/orders?page=1&limit=20&status=PENDING&courier_id={{courierId}}&user_id={{userId}}",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "courier_id",
+                  "value": "{{courierId}}"
+                },
+                {
+                  "key": "user_id",
+                  "value": "{{userId}}"
+                }
+              ]
+            },
+            "description": "Admin only. All query filters are optional: page, limit, status, courier_id, user_id."
+          },
+          "response": []
+        },
+        {
+          "name": "Update order status",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"note\": \"Cancelled by admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Admin only. Admin can override the normal courier status progression. Optional note is limited to 500 characters."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/orders/{{orderId}}",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "description": "Admin only. Successful deletion returns HTTP 204. No request body."
+          },
+          "response": []
+        },
+        {
+          "name": "List couriers",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/couriers",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "couriers"
+              ]
+            },
+            "description": "Admin only. Lists couriers and their active order counts."
+          },
+          "response": []
+        },
+        {
+          "name": "Assign order to courier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courier_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{ordersBaseUrl}}/api/admin/orders/{{orderId}}/assign",
+              "host": [
+                "{{ordersBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "assign"
+              ]
+            },
+            "description": "Admin only. courier_id must refer to an active courier."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Internal",
+      "item": [
+        {
+          "name": "Get user by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Key",
+                "value": "{{internalApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{identityBaseUrl}}/internal/users/{{userId}}",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "Internal endpoint. Requires X-Internal-Key. Intended for service-to-service calls."
+          },
+          "response": []
+        },
+        {
+          "name": "List active couriers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Key",
+                "value": "{{internalApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{identityBaseUrl}}/internal/couriers",
+              "host": [
+                "{{identityBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "couriers"
+              ]
+            },
+            "description": "Internal endpoint. Requires X-Internal-Key. Returns active courier accounts."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "identityBaseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "ordersBaseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "internalApiKey",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": "2"
+    },
+    {
+      "key": "userId",
+      "value": "4"
+    },
+    {
+      "key": "courierId",
+      "value": "2"
+    },
+    {
+      "key": "lastLoginRole",
+      "value": ""
+    }
+  ]
+}
