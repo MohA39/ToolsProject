@@ -1,0 +1,67 @@
+DOCKERHUB_USER=changeme
+
+printf 'rootpass12345' | podman secret create mysql_root_password -
+printf 'trackerpass12345' | podman secret create mysql_password -
+printf 'tracker:trackerpass12345@tcp(db:3306)/package_tracker' | podman secret create mysql_dsn -
+printf 'this-is-a-32-character-jwt-secret-value' | podman secret create jwt_secret -
+printf 'internal-api-key-16plus' | podman secret create internal_api_key -
+printf 'Admin12345' | podman secret create admin_password -
+
+podman network create tracker-net
+
+podman volume create db_data
+
+podman build -t docker.io/$DOCKERHUB_USER/tracker-db:1.0 ./Database
+podman build -t docker.io/$DOCKERHUB_USER/tracker-backend:1.0 ./Backend
+podman build -t docker.io/$DOCKERHUB_USER/tracker-frontend:1.0 ./Frontend
+
+podman run -d --name db \
+  --network tracker-net \
+  --secret mysql_root_password \
+  --secret mysql_password \
+  -e MYSQL_ROOT_PASSWORD_FILE=/run/secrets/mysql_root_password \
+  -e MYSQL_DATABASE=package_tracker \
+  -e MYSQL_USER=tracker \
+  -e MYSQL_PASSWORD_FILE=/run/secrets/mysql_password \
+  -v db_data:/var/lib/mysql \
+  docker.io/$DOCKERHUB_USER/tracker-db:1.0
+
+podman run -d --name identity \
+  --network tracker-net \
+  --restart on-failure \
+  -p 8081:8081 \
+  --secret mysql_dsn,type=env,target=MYSQL_DSN \
+  --secret jwt_secret,type=env,target=JWT_SECRET \
+  --secret internal_api_key,type=env,target=INTERNAL_API_KEY \
+  --secret admin_password,type=env,target=ADMIN_PASSWORD \
+  -e IDENTITY_HTTP_ADDR=:8081 \
+  -e JWT_ISSUER=package-tracker \
+  -e CORS_ALLOWED_ORIGINS=http://localhost:4200 \
+  -e ADMIN_NAME=Admin \
+  -e ADMIN_EMAIL=admin@tracker.local \
+  -e ADMIN_PHONE=01000000000 \
+  docker.io/$DOCKERHUB_USER/tracker-backend:1.0 /app/identity
+
+podman run -d --name orders \
+  --network tracker-net \
+  --restart on-failure \
+  -p 8080:8080 \
+  --secret mysql_dsn,type=env,target=MYSQL_DSN \
+  --secret jwt_secret,type=env,target=JWT_SECRET \
+  --secret internal_api_key,type=env,target=INTERNAL_API_KEY \
+  -e HTTP_ADDR=:8080 \
+  -e JWT_ISSUER=package-tracker \
+  -e IDENTITY_URL=http://identity:8081 \
+  -e CORS_ALLOWED_ORIGINS=http://localhost:4200 \
+  docker.io/$DOCKERHUB_USER/tracker-backend:1.0 /app/orders
+
+podman run -d --name frontend \
+  --network tracker-net \
+  -p 4200:80 \
+  docker.io/$DOCKERHUB_USER/tracker-frontend:1.0
+
+podman login docker.io
+
+podman push docker.io/$DOCKERHUB_USER/tracker-db:1.0
+podman push docker.io/$DOCKERHUB_USER/tracker-backend:1.0
+podman push docker.io/$DOCKERHUB_USER/tracker-frontend:1.0
