@@ -1,7 +1,7 @@
 services:
   db:
     build: ./Database
-    image: docker.io/DOCKERHUB_USER/tracker-db:1.0
+    image: docker.io/saraelarman/tracker-db:1.0
     environment:
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
       MYSQL_DATABASE: package_tracker
@@ -22,7 +22,7 @@ services:
 
   identity:
     build: ./Backend
-    image: docker.io/DOCKERHUB_USER/tracker-backend:1.0
+    image: docker.io/saraelarman/tracker-backend:1.0
     command: ["/app/identity"]
     environment:
       IDENTITY_HTTP_ADDR: ":8081"
@@ -55,7 +55,7 @@ services:
 
   orders:
     build: ./Backend
-    image: docker.io/DOCKERHUB_USER/tracker-backend:1.0
+    image: docker.io/saraelarman/tracker-backend:1.0
     command: ["/app/orders"]
     environment:
       HTTP_ADDR: ":8080"
@@ -85,7 +85,7 @@ services:
 
   frontend:
     build: ./Frontend
-    image: docker.io/DOCKERHUB_USER/tracker-frontend:1.0
+    image: docker.io/saraelarman/tracker-frontend:1.0
     ports:
       - "4200:80"
     depends_on:

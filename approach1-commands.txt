@@ -1,4 +1,4 @@
-DOCKERHUB_USER=changeme
+DOCKERHUB_USER=saraelarman
 
 printf 'rootpass12345' | podman secret create mysql_root_password -
 printf 'trackerpass12345' | podman secret create mysql_password -
