@@ -1,6 +1,8 @@
 .env
 .tools/
 bin/
+# ...but keep the S2I scripts (Backend/.s2i/bin, Frontend/.s2i/bin)
+!**/.s2i/bin/
 *.exe
 coverage.out
 

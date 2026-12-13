@@ -1,0 +1,97 @@
+# S2I builds from the GitHub repo (master branch). Start them with oc start-build, see the README.
+# tracker-frontend copies the built Angular files out of tracker-frontend-build into an nginx image.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: tracker-backend
+spec:
+  # so the deployments can use "tracker-backend:latest" as the image
+  lookupPolicy:
+    local: true
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: tracker-frontend-build
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: tracker-frontend
+spec:
+  lookupPolicy:
+    local: true
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: tracker-backend
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MohA39/ToolsProject.git
+      ref: master
+    contextDir: Backend
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/go-toolset:latest
+  output:
+    to:
+      kind: ImageStreamTag
+      name: tracker-backend:latest
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: tracker-frontend-build
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MohA39/ToolsProject.git
+      ref: master
+    contextDir: Frontend
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/nodejs-24:latest
+  output:
+    to:
+      kind: ImageStreamTag
+      name: tracker-frontend-build:latest
+  resources:
+    limits:
+      memory: 2Gi
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: tracker-frontend
+spec:
+  source:
+    type: Image
+    images:
+      - from:
+          kind: ImageStreamTag
+          name: tracker-frontend-build:latest
+        paths:
+          - sourcePath: /opt/app-root/src/dist/frontend/browser/.
+            destinationDir: "."
+          - sourcePath: /opt/app-root/src/nginx-default-cfg
+            destinationDir: "."
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/nginx-126:latest
+  output:
+    to:
+      kind: ImageStreamTag
+      name: tracker-frontend:latest

@@ -1,0 +1,10 @@
+#!/bin/bash
+# The default go-toolset script only builds one program, but we have two
+# (cmd/server and cmd/identity-service), so build both here.
+set -e
+
+cd /tmp/src
+echo "Building orders service"
+go build -o /opt/app-root/orders ./cmd/server
+echo "Building identity service"
+go build -o /opt/app-root/identity ./cmd/identity-service

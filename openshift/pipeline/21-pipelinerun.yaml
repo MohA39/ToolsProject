@@ -1,0 +1,17 @@
+# Start a run with oc create (not oc apply), because of generateName.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: tracker-pipeline-run-
+spec:
+  pipelineRef:
+    name: tracker-pipeline
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
