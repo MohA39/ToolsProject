@@ -1,0 +1,166 @@
+<main class="admin-page">
+  <!-- Header -->
+  <header class="hero">
+    <div class="hero-content">
+      <span class="eyebrow">ADMIN DASHBOARD ✦</span>
+      <h1>Let's get these packages moving!</h1>
+      <p>The right courier for every little delivery. Manage assignments all in one place!</p>
+    </div>
+    <img src="assets/mascot.png" alt="Smiling yellow star mascot" class="hero-mascot">
+  </header>
+
+  <!-- Loading -->
+  <p *ngIf="loading" class="feedback loading" role="status">Loading courier assignments...</p>
+
+  <!-- Statistics -->
+  <section *ngIf="!loading" class="stats">
+    <div class="stat-card">
+      <span class="stat-icon">📦</span>
+      <strong>{{ totalOrders }}</strong>
+      <span>Total orders</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">🚚</span>
+      <strong>{{ assignedCount }}</strong>
+      <span>Assigned</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">⏳</span>
+      <strong>{{ unassignedCount }}</strong>
+      <span>Unassigned</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">💛</span>
+      <strong>{{ completedCount }}</strong>
+      <span>Delivered</span>
+    </div>
+  </section>
+
+  <!-- Assignments -->
+  <section class="assignments-section">
+    <div class="section-heading">
+      <div>
+        <p class="section-label">KEEP THINGS MOVING</p>
+        <h2>Courier assignments</h2>
+        <p class="muted">See who's delivering what, and make changes whenever needed.</p>
+      </div>
+      <span class="sparkle">✦</span>
+    </div>
+
+    <!-- Search -->
+    <div class="search-row">
+      <input type="search" [(ngModel)]="searchTerm" placeholder="Search order, location, or courier..." aria-label="Search courier assignments">
+      <span class="result-count">{{ filteredOrders.length }} orders</span>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+      <button *ngFor="let filter of filters" type="button"
+        [class.active]="activeFilter === filter"
+        [attr.aria-pressed]="activeFilter === filter"
+        (click)="setFilter(filter)">
+        {{ filter }}
+      </button>
+    </div>
+
+    <!-- Feedback -->
+    <p *ngIf="message" class="feedback success" role="status">✓ {{ message }}</p>
+    <p *ngIf="error" class="feedback error" role="alert">{{ error }}</p>
+
+    <!-- Order Cards -->
+    <div class="orders-grid">
+      <article *ngFor="let order of filteredOrders" class="assignment-card">
+        <div class="card-header">
+          <div>
+            <span class="section-label">PACKAGE</span>
+            <h3>#{{ order.id }}</h3>
+          </div>
+          <span class="status-badge"
+            [class.delivered]="order.status === 'Delivered'"
+            [class.transit]="order.status === 'In Transit'">
+            {{ order.status }}
+          </span>
+        </div>
+
+        <!-- Delivery Route -->
+        <div class="delivery-route">
+          <div class="location">
+            <span class="location-dot pickup"></span>
+            <div>
+              <span class="info-label">PICKUP</span>
+              <strong>{{ order.pickupLocation }}</strong>
+            </div>
+          </div>
+          <div class="route-line"></div>
+          <div class="location">
+            <span class="location-dot dropoff"></span>
+            <div>
+              <span class="info-label">DROP-OFF</span>
+              <strong>{{ order.dropoffLocation }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Package Details -->
+        <div class="package-info">
+          <div>
+            <span class="info-label">PACKAGE DETAILS</span>
+            <p>{{ order.packageDetails }}</p>
+          </div>
+          <div>
+            <span class="info-label">DELIVERY TIME</span>
+            <p>{{ order.deliveryTime | date:'d MMM y, h:mm a' }}</p>
+          </div>
+        </div>
+
+        <!-- Current Courier -->
+        <div class="current-assignment">
+          <span class="section-label">CURRENTLY ASSIGNED TO</span>
+          <div class="courier-info">
+            <span class="courier-avatar">🚚</span>
+            <div>
+              <strong>{{ getCourierName(order.courierId) }}</strong>
+              <span class="assignment-response">
+                {{ order.courierId !== null ? order.assignmentStatus : 'Needs a courier' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Assign or Reassign Courier -->
+        <div class="reassign-section">
+          <label [for]="'courier-' + order.id">
+            {{ order.courierId !== null ? 'Reassign to another courier' : 'Choose a courier' }}
+          </label>
+
+          <select [id]="'courier-' + order.id"
+            [name]="'courier-' + order.id"
+            [(ngModel)]="selectedCourier[order.id]"
+            [disabled]="isLocked(order) || savingOrderId !== null">
+            <option value="" disabled>Select courier</option>
+            <option *ngFor="let courier of couriers" [value]="courier.id">
+              {{ courier.name }}
+            </option>
+          </select>
+
+          <button type="button" class="assign-btn"
+            [disabled]="!canSave(order)"
+            (click)="saveAssignment(order)">
+            {{ savingOrderId === order.id ? 'Saving...' : order.courierId !== null ? 'Save new assignment' : 'Assign courier' }}
+          </button>
+
+          <p *ngIf="isLocked(order)" class="locked-note">
+            Completed or cancelled orders cannot be reassigned.
+          </p>
+        </div>
+      </article>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!loading && !error && filteredOrders.length === 0" class="empty-state">
+      <img src="assets/star.png" alt="Yellow star mascot">
+      <h3>No orders found!</h3>
+      <p>Try another search or filter.</p>
+    </div>
+  </section>
+</main>
