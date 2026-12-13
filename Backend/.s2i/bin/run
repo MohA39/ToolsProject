@@ -1,0 +1,3 @@
+#!/bin/bash
+# default command, the deployments pick orders or identity with "command"
+exec /opt/app-root/orders

@@ -1,0 +1,7 @@
+#!/bin/bash
+# Build the Angular app. The tracker-frontend build then copies dist/ into nginx.
+set -e
+
+cp -Rf /tmp/src/. ./
+npm ci
+npm run build -- --configuration production

@@ -1,0 +1,120 @@
+# Pipeline: clone the repo, run the Go tests, build the images with S2I, then deploy.
+# Create it with oc apply, then start a run with:
+#   oc create -f openshift/pipeline/21-pipelinerun.yaml
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: tracker-pipeline
+spec:
+  params:
+    - name: git-url
+      default: https://github.com/MohA39/ToolsProject.git
+  workspaces:
+    - name: source
+  tasks:
+    - name: fetch-source
+      params:
+        - name: url
+          value: $(params.git-url)
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        params:
+          - name: url
+        workspaces:
+          - name: source
+        steps:
+          - name: git-clone
+            image: registry.access.redhat.com/ubi9/go-toolset:latest
+            script: |
+              #!/bin/sh
+              set -e
+              # clone into a subfolder because the volume has a lost+found folder
+              cd $(workspaces.source.path)
+              rm -rf repo
+              git clone --depth 1 $(params.url) repo
+
+    - name: test-backend
+      runAfter: [fetch-source]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: go-test
+            image: registry.access.redhat.com/ubi9/go-toolset:latest
+            workingDir: $(workspaces.source.path)/repo/Backend
+            env:
+              # go needs a writable folder for its cache
+              - name: HOME
+                value: /tmp
+            script: |
+              #!/bin/sh
+              set -e
+              go test ./...
+
+    - name: apply-build-config
+      runAfter: [test-backend]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: oc-apply
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            workingDir: $(workspaces.source.path)/repo
+            script: |
+              #!/bin/sh
+              set -e
+              oc apply -f openshift/s2i/10-builds.yaml
+
+    - name: build-backend
+      runAfter: [apply-build-config]
+      taskSpec:
+        steps:
+          - name: s2i-build
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            script: |
+              #!/bin/sh
+              set -e
+              oc start-build tracker-backend --follow --wait
+
+    - name: build-frontend
+      runAfter: [apply-build-config]
+      taskSpec:
+        steps:
+          - name: s2i-build
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            script: |
+              #!/bin/sh
+              set -e
+              oc start-build tracker-frontend-build --follow --wait
+              oc start-build tracker-frontend --follow --wait
+
+    - name: deploy
+      runAfter: [build-backend, build-frontend]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: oc-deploy
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            workingDir: $(workspaces.source.path)/repo
+            script: |
+              #!/bin/sh
+              set -e
+              oc apply -f openshift/00-secret.yaml -f openshift/01-database.yaml
+              oc apply -f openshift/s2i/11-backend.yaml -f openshift/s2i/12-frontend.yaml
+              oc rollout status deployment/tracker-db --timeout=10m
+              oc rollout status deployment/tracker-identity --timeout=10m
+              oc rollout status deployment/tracker-orders --timeout=10m
+              oc rollout status deployment/tracker-frontend --timeout=10m
+              echo "App URL: https://$(oc get route package-tracker -o jsonpath='{.spec.host}')"
